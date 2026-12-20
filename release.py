@@ -6,10 +6,11 @@ import secrets
 from pathlib import Path
 import subprocess as sp
 from zipfile import ZipFile
+from standalone import APP_ID, ORIGINAL
 from build import (APK, BT, INPUTS, PUBLISHER, REPORT, RUNTIME, UNSIGNED,
                    check_tools, digest, plan, require, verify_signature)
 
-OUT = Path('out/TiktokF-v1.0.1-arm64.apk')
+OUT = Path('out/TiktokF-v1.1.0-arm64.apk')
 KEYS = Path('.signing')
 KEY = KEYS/'tiktokf.p12'
 PASSFILE = KEYS/'password'
@@ -40,14 +41,24 @@ def aapt(*args):
 def validate(apk,overrides):
     sp.run([BT/'zipalign','-c','-P','16','4',apk],check=True)
     metadata = aapt('badging',apk)
-    for required in ("name='com.zhiliaoapp.musically'", "versionCode='2024801030'", "versionName='48.1.3'",
+    for required in (f"package: name='{APP_ID}'", "versionCode='2024801030'", "versionName='48.1.3'",
                      "application-label-ru:'TiktokF'", "native-code: 'arm64-v8a'"):
         require(required in metadata, required)
-    extra = set(aapt('permissions',apk).splitlines()) - set(aapt('permissions',APK).splitlines())
+    perms = aapt('permissions',apk)
+    require(perms.count('permission: '+APP_ID+'.') == 6 and ORIGINAL not in perms, 'Permission namespace')
+    normalized = set(perms.replace(APP_ID,ORIGINAL).splitlines())
+    baseline = set(aapt('permissions',APK).splitlines())
+    require(baseline <= normalized, 'Missing original permissions')
+    extra = normalized - baseline
     require(extra == {"uses-permission: name='android.permission.RECEIVE_BOOT_COMPLETED'",
                       "uses-permission: name='android.permission.SCHEDULE_EXACT_ALARM' maxSdkVersion='32'",
                       "uses-permission: name='android.permission.USE_EXACT_ALARM'"}, extra)
     manifest = aapt('xmltree',apk,'--file','AndroidManifest.xml')
+    app = manifest.split('E: application (',1)[1]
+    ids = [name for group in re.findall(r'android:authorities\(0x[0-9a-f]+\)="([^"]+)"',app)
+           for name in group.split(';')]
+    require(len(ids)==len(set(ids))==22 and all(i.startswith(APP_ID+'.') for i in ids),'Provider namespace')
+    require(ORIGINAL+'.openauthorize.AwemeAuthorizedActivity' in app, 'Original activity class')
     receiver = manifest.split('"app.morphe.extension.tiktok.inbox.AutoStreakReceiver"',1)[1].split('E: intent-filter',1)[0]
     for attr in ['enabled','exported']:
         require(re.search(r'android:'+attr+r'\(0x[0-9a-f]+\)=false',receiver),attr)
@@ -87,7 +98,7 @@ def main():
     cert = verify_signature(temp,'checks/signed.txt')
     require(cert == SIGNER.read_text().strip() and cert!=PUBLISHER,'Wrong signer')
     new_perms = validate(temp,overrides)
-    details = {'file':OUT.name,'bytes':temp.stat().st_size,'sha256':digest(temp),
+    details = {'file':OUT.name,'package':APP_ID,'bytes':temp.stat().st_size,'sha256':digest(temp),
                'signer_sha256':cert,'original_signer_sha256':PUBLISHER,
                'base_sha256':INPUTS[APK],'patches':report['appliedPatches'],'defaults_changed':overrides,
                'new_permissions':new_perms,'alignment_16kb':True,'messages_on_install':False}
