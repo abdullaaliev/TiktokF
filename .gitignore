@@ -5,6 +5,8 @@
 /out/
 /.signing/
 *.apk
+delta.bin
+blocks.bin
 *.apks
 *.aab
 *.idsig

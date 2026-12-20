@@ -1,5 +1,6 @@
 """Generate offline repair data for one local APK. Never commit generated assets."""
 import hashlib
+import gzip
 from pathlib import Path
 import re
 import sys
@@ -36,5 +37,28 @@ def generate(apk, output):
     print('Verified', index, 'blocks against the pinned release.')
 
 
+def delta(previous, apk, output):
+    constants = Path(__file__).with_name('Delta.java').read_text(encoding='utf-8')
+    expected = re.search(r'String OLD_HASH = "([0-9a-f]{64})"', constants).group(1)
+    size = int(re.search(r'long OLD_SIZE = ([0-9]+)L', constants).group(1))
+    digest = hashlib.sha256()
+    patch = output/'delta.bin'
+    with previous.open('rb') as old, apk.open('rb') as new, gzip.GzipFile(
+            filename=patch, mode='wb', mtime=0) as out:
+        out.write(b'TFD1')
+        while data := new.read(4096):
+            source = old.read(4096)
+            digest.update(source)
+            out.write(b'\x00' if data == source else b'\x01'+data)
+        while tail := old.read(4096):
+            digest.update(tail)
+    if previous.stat().st_size != size or digest.hexdigest() != expected:
+        patch.unlink()
+        raise ValueError('Unexpected source APK for delta')
+    print('Delta size in bytes', patch.stat().st_size)
+
+
 if __name__ == '__main__':
     generate(Path(sys.argv[1]), Path(sys.argv[2]))
+    if len(sys.argv) == 4:
+        delta(Path(sys.argv[3]), Path(sys.argv[1]), Path(sys.argv[2]))

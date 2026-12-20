@@ -6,11 +6,11 @@ import secrets
 from pathlib import Path
 import subprocess as sp
 from zipfile import ZipFile
-from standalone import APP_ID, ORIGINAL
+from standalone import APP_ID, ORIGINAL, resource_namespace
 from build import (APK, BT, INPUTS, PUBLISHER, REPORT, RUNTIME, UNSIGNED,
                    check_tools, digest, plan, require, verify_signature)
 
-OUT = Path('out/TiktokF-v1.1.0-arm64.apk')
+OUT = Path('out/TiktokF-v1.1.1-arm64.apk')
 KEYS = Path('.signing')
 KEY = KEYS/'tiktokf.p12'
 PASSFILE = KEYS/'password'
@@ -64,6 +64,10 @@ def validate(apk,overrides):
         require(re.search(r'android:'+attr+r'\(0x[0-9a-f]+\)=false',receiver),attr)
     with ZipFile(apk) as archive:
         require(archive.testzip() is None,'Corrupted APK')
+        require(archive.getinfo('resources.arsc').compress_type == 0,'Compressed resource table')
+        table = archive.read('resources.arsc')
+        restored = resource_namespace(table, APP_ID, ORIGINAL)
+        require(resource_namespace(restored) == table, 'Unexpected resource namespace')
         require(json.loads(archive.read('assets/hushfeed-defaults-v1.json')) == overrides,'Unexpected defaults')
         require(all(not name.startswith('lib/') or name.startswith('lib/arm64-v8a/') for name in archive.namelist()),'ABI')
         # TikTok already packages two Google libraries' certificate stores.

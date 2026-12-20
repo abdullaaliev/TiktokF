@@ -15,6 +15,60 @@ def local_name(name):
     return EXTERNAL_IDS.get(name, name)
 
 
+def resource_namespace(data, source=ORIGINAL, target=APP_ID):
+    """Relabel ResTable_package and ResTable_lib_entry names, never the string pools.
+
+    The native login toolbar resolves IDs by name against Context.getPackageName().
+    Preserve resource IDs, file paths, class names and inter-module references.
+    The supported APK bundles one base package and twelve feature packages.
+    """
+    if len(data) < 12 or unpack_from('<HHII', data) != (2, 12, len(data), 13):
+        raise ValueError('Unexpected resource table')
+    output = bytearray(data)
+    packages, libraries = {}, []
+
+    def chunks(pos, end):
+        while pos < end:
+            if end-pos < 8:
+                raise ValueError('Truncated resource chunk')
+            kind, header, size = unpack_from('<HHI', data, pos)
+            if not 8 <= header <= size <= end-pos or size % 4:
+                raise ValueError('Invalid resource chunk')
+            yield kind, pos, header, pos+size
+            pos += size
+
+    def rename(pos):
+        name = data[pos:pos+256].decode('utf-16le').rstrip('\0')
+        if '\0' in name or not (name == source or name.startswith(source+'.df_')):
+            raise ValueError('Unexpected resource package name')
+        new = (target+name[len(source):]).encode('utf-16le')
+        if len(new) > 254:
+            raise ValueError('Resource package name too long')
+        output[pos:pos+256] = new.ljust(256, b'\0')
+        return name
+
+    for kind, pos, header, end in chunks(12, len(data)):
+        if kind != 0x0200:
+            continue
+        if header != 288:
+            raise ValueError('Unexpected resource package header')
+        ident, = unpack_from('<I', data, pos+8)
+        if ident in packages:
+            raise ValueError('Duplicate resource package ID')
+        packages[ident] = rename(pos+12)
+        for nested, start, size, limit in chunks(pos+header, end):
+            if nested != 0x0203:
+                continue
+            if size != 12 or limit-start-size != unpack_from('<I', data, start+8)[0]*260:
+                raise ValueError('Invalid library table')
+            for entry in range(start+size, limit, 260):
+                libraries.append((unpack_from('<I', data, entry)[0], rename(entry+4)))
+    if (len(set(packages.values())) != 13 or packages.get(0x7f) != source
+            or len(libraries) != 90 or any(packages.get(i) != name for i, name in libraries)):
+        raise ValueError('Inconsistent package or library table')
+    return bytes(output)
+
+
 def standalone(data):
     """Append strings to the pinned AXML pool, then update only selected attribute references."""
     kind, hdr, total, pool, ph, size, count, styles, flags, start, style_pos = unpack_from('<HHIHHIIIIII', data)

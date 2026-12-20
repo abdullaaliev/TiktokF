@@ -6,7 +6,7 @@ import subprocess as sp
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 from icon import compile_icon
-from standalone import standalone
+from standalone import resource_namespace, standalone
 
 
 def integrate(root: Path, apk: Path, sdk: Path, tools: Path, java: Path, cli: Path):
@@ -35,6 +35,7 @@ def integrate(root: Path, apk: Path, sdk: Path, tools: Path, java: Path, cli: Pa
                 raise RuntimeError('Unexpected DEX layout. Check the pinned version and patch list.')
             (tmp/'metra.dex').write_bytes(z.read('classes66.dex'))
             (tmp/'AndroidManifest.xml').write_bytes(standalone(z.read('AndroidManifest.xml')))
+            (tmp/'resources.arsc').write_bytes(resource_namespace(z.read('resources.arsc')))
         sp.run([java,'-cp',os.pathsep.join(map(str,[cli, host])),'Connect',
                 tmp/'metra.dex',tmp/'classes66.dex'],check=True)
         archive=tmp/'merged.apk'
@@ -42,9 +43,13 @@ def integrate(root: Path, apk: Path, sdk: Path, tools: Path, java: Path, cli: Pa
         changed = ['classes66.dex','classes67.dex','AndroidManifest.xml',
                    *compile_icon(root,tmp,sdk,tools)]
         sp.run(['zip','-q',archive,*changed],cwd=tmp,check=True)
+        sp.run(['zip','-0q',archive,'resources.arsc'],cwd=tmp,check=True)
+        changed.append('resources.arsc')
         aligned=tmp/'aligned.apk'
         sp.run([tools/'zipalign','-P','16','4',archive,aligned],check=True)
         with ZipFile(apk) as old, ZipFile(aligned) as new:
+            if new.getinfo('resources.arsc').compress_type != 0:
+                raise RuntimeError('The resource table must be uncompressed')
             if len(new.infolist()) != len(old.infolist())+1:
                 raise RuntimeError('Unexpected entries in final APK')
             for info in old.infolist():
