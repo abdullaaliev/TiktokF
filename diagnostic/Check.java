@@ -1,0 +1,294 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package dev.tiktokf.check;
+
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageInstaller;
+import android.content.pm.PackageInstaller.Session;
+import android.content.pm.PackageInstaller.SessionParams;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.view.*;
+import android.widget.*;
+import java.io.*;
+import java.lang.ref.WeakReference;
+import java.security.MessageDigest;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Offline check for one known APK. No general-purpose install handler or network access. */
+public final class Check extends Activity {
+    private static final String APP = "dev.tiktokf.android.fold";
+    private static final String HASH = "219dca7c9e0a673e82dc4e9cbe97c934bb15044f909a861e15062e140010e98d";
+    private static final long FILE_SIZE = 400030797L;
+    private static final String ACTION = "dev.tiktokf.check.RESULT";
+    private static final int LIGHT = 0xfff3fbf9, MINT = 0xff79ead3, DIM = 0xffb3c5c6, DARK = 0xff101719;
+    private static WeakReference<Check> visible = new WeakReference<>(null);
+    private static Intent confirmation;
+    private static final int PICK = 42;
+    private LinearLayout col;
+    private TextView title, detail, note, action, again, copy;
+    private ProgressBar progress;
+    private Uri source;
+    private boolean reading, checked;
+    private String code;
+    private int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
+    private static SharedPreferences state(Context c){return c.getSharedPreferences("check", MODE_PRIVATE);}
+    private GradientDrawable box(int color) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color);
+        bg.setCornerRadius(dp(17));
+        return bg;
+    }
+    private TextView label(String body,int sp,int color,int margin,boolean medium) {
+        TextView t = new TextView(this);
+        t.setText(body); t.setTextSize(sp); t.setTextColor(color); t.setIncludeFontPadding(false);
+        t.setLineSpacing(dp(2),1);
+        t.setTypeface(Typeface.create(medium?"sans-serif-medium":"sans-serif", Typeface.NORMAL));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1,-2); lp.topMargin=dp(margin);
+        col.addView(t,lp); return t;
+    }
+    private TextView button(boolean main,View.OnClickListener click) {
+        TextView b=label("",16,main?DARK:MINT,main?22:10,true);
+        b.setGravity(Gravity.CENTER); b.setMinHeight(dp(54));
+        b.setPadding(dp(16),dp(13),dp(16),dp(13));
+        b.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x3985bbac),box(main?MINT:0xff1d2b2c),null));
+        b.setOnClickListener(click); b.setFocusable(true);
+        b.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View v,android.view.accessibility.AccessibilityNodeInfo info){
+                super.onInitializeAccessibilityNodeInfo(v,info);info.setClassName(Button.class.getName());
+            }
+        });
+        return b;
+    }
+    @Override public void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        ScrollView root=new ScrollView(this); root.setFillViewport(true); root.setBackgroundColor(DARK);
+        root.setOnApplyWindowInsetsListener((v,i)->{
+            v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
+                    i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;
+        });
+        FrameLayout center=new FrameLayout(this);
+        root.addView(center,new ScrollView.LayoutParams(-1,-2));
+        col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(24),dp(28),dp(24),dp(28));
+        center.addView(col,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER)); resize();
+        label("TiktokF   /   Проверка установки",15,MINT,0,true);
+        title=label("",30,LIGHT,22,true);
+        detail=label("",17,LIGHT,12,false);
+        progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(100);
+        LinearLayout.LayoutParams bar=new LinearLayout.LayoutParams(-1,dp(8));bar.topMargin=dp(18);
+        col.addView(progress,bar);
+        note=label("",14,DIM,18,false);
+        action=button(true,v->next());
+        again=button(false,v->pick());again.setText("Выбрать другой файл");
+        copy=button(false,v->{
+            if(code==null)return;
+            getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("TiktokF",code));
+            Toast.makeText(this,"Код скопирован",Toast.LENGTH_SHORT).show();
+        });
+        copy.setText("Копировать код");
+        label("Android "+Build.VERSION.RELEASE+"   ·   "+Build.SUPPORTED_ABIS[0]+"   ·   Без доступа к сети",13,DIM,23,false);
+        setContentView(root); startScreen();
+    }
+    private void resize(){
+        ViewGroup.LayoutParams lp=col.getLayoutParams();
+        lp.width=Math.min(dp(510),getResources().getDisplayMetrics().widthPixels);
+        col.setLayoutParams(lp);
+    }
+    @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);resize();}
+    @Override protected void onStart(){super.onStart();visible=new WeakReference<>(this);}
+    @Override protected void onStop(){if(visible.get()==this)visible.clear();super.onStop();}
+    @Override protected void onResume(){
+        super.onResume();
+        if(reading) return;
+        if(confirmation!=null){confirm();return;}
+        SharedPreferences p=state(this);
+        if(p.contains("result")){showResult(p);return;}
+        if(p.contains("session")){
+            if(getPackageManager().getPackageInstaller().getSessionInfo(p.getInt("session",-1))!=null){
+                pending();return;
+            }
+            p.edit().remove("session").apply();
+        }
+        if(checked)ready();
+    }
+    private void show(String head,String text,String extra,String primary){
+        title.setText(head);detail.setText(text);note.setText(extra);
+        action.setText(primary); action.setVisibility(primary.isEmpty()?View.GONE:View.VISIBLE);
+        progress.setVisibility(reading ? View.VISIBLE:View.GONE);
+        again.setVisibility(checked&&!primary.isEmpty()?View.VISIBLE:View.GONE);
+        copy.setVisibility(code==null?View.GONE:View.VISIBLE);
+    }
+    private void startScreen(){
+        checked=false;code=null;
+        show("Проверить APK","Выберите файл TiktokF-v1.1.0-arm64.apk в «Загрузках».",
+                "Сначала проверим размер и контрольную сумму файла на телефоне. Только после этого можно отдельно запросить установку и узнать её результат.",
+                "Выбрать APK");
+    }
+    private void next(){
+        if(reading)return;
+        if(!checked){pick();return;}
+        if(!getPackageManager().canRequestPackageInstalls()){
+            try{startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));}
+            catch(ActivityNotFoundException | SecurityException e){problem("Настройки недоступны","Не меняйте другие параметры защиты.","SOURCE_SETTINGS_UNAVAILABLE");}
+            return;
+        }
+        inspect(true);
+    }
+    private void pick(){
+        state(this).edit().remove("result").remove("code").apply();
+        startScreen();source=null;
+        try{
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
+                    .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_LOCAL_ONLY,true),PICK);
+        }catch(ActivityNotFoundException e){problem("Нет выбора файлов","Системный файловый менеджер недоступен.","NO_PICKER");}
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request==PICK && result==RESULT_OK && data!=null && data.getData()!=null){
+            source=data.getData();
+            if("content".equals(source.getScheme()))inspect(false);
+            else problem("Нет доступа к файлу","Выберите APK через «Загрузки».","READ_ERROR");
+        }
+    }
+    private void ready(){
+        boolean allowed=getPackageManager().canRequestPackageInstalls();
+        show("Файл совпадает","TiktokF 1.1.0   ·   400 МБ\nSHA-256 совпал с файлом релиза.",
+                allowed?"Android попросит подтвердить установку TiktokF и сообщит результат. Официальное приложение останется на месте."
+                :"Чтобы получить код ошибки, этому приложению нужно право запрашивать установку. Разрешение действует до отзыва. Не отключайте системную защиту. После проверки утилиту можно удалить.",
+                allowed?"Запросить установку":"Настройки этого источника");
+    }
+    private void problem(String head,String text,String reason){
+        reading=false;checked=false;code=reason;
+        show(head,text,"Код  ·  "+reason,"Выбрать APK ещё раз");
+    }
+    private void inspect(boolean install){
+        if(source==null || reading)return;
+        final Uri chosen=source;
+        reading=true;code=null;progress.setProgress(0);progress.setIndeterminate(false);
+        show(install?"Подготовка APK":"Проверка файла",install?"Повторно сверяем файл при передаче в Android.":"Сверяем размер и SHA-256.",
+                "Оставьте это окно открытым.","");
+        new Thread(()->{
+            PackageInstaller pi=getPackageManager().getPackageInstaller();
+            int id=-1;
+            boolean committed=false;
+            try{
+                if(install){
+                    SessionParams params=new SessionParams(SessionParams.MODE_FULL_INSTALL);
+                    params.setAppPackageName(APP);params.setSize(FILE_SIZE);
+                    if(Build.VERSION.SDK_INT>=31)params.setRequireUserAction(SessionParams.USER_ACTION_REQUIRED);
+                    if(Build.VERSION.SDK_INT>=33)params.setPackageSource(PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE);
+                    id=pi.createSession(params);
+                }
+                try(Session session=install?pi.openSession(id):null){
+                    MessageDigest hash=MessageDigest.getInstance("SHA-256");
+                    long count=0;int last=-1;
+                    try(InputStream input=getContentResolver().openInputStream(chosen);
+                        OutputStream out=install?session.openWrite("base.apk",0,FILE_SIZE):null){
+                        if(input==null)throw new IOException();
+                        byte[] block=new byte[256*1024];int n;
+                        while((n=input.read(block))!=-1){
+                            count+=n;
+                            if(count>FILE_SIZE)break;
+                            hash.update(block,0,n);
+                            if(install)out.write(block,0,n);
+                            final int pct=(int)(count*100/FILE_SIZE);
+                            if(pct!=last){last=pct;runOnUiThread(()->progress.setProgress(pct));}
+                        }
+                        if(install)session.fsync(out);
+                    }
+                    StringBuilder hex=new StringBuilder();
+                    for(byte b:hash.digest())hex.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
+                    if(count!=FILE_SIZE || !HASH.contentEquals(hex)){
+                        String why=count!=FILE_SIZE?"FILE_SIZE_MISMATCH":"SHA256_MISMATCH";
+                        runOnUiThread(()->problem("Файл отличается","Выберите TiktokF 1.1.0 из закрытого релиза. Этот файл не передан на установку.",why));return;
+                    }
+                    if(!install){runOnUiThread(()->{reading=false;checked=true;ready();});return;}
+                    if(isFinishing() || isDestroyed())return;
+                    Intent i=new Intent(this,Result.class).setAction(ACTION);
+                    int flags=PendingIntent.FLAG_UPDATE_CURRENT;
+                    if(Build.VERSION.SDK_INT>=31)flags|=PendingIntent.FLAG_MUTABLE;
+                    PendingIntent receiver=PendingIntent.getBroadcast(this,id,i,flags);
+                    state(this).edit().clear().putInt("session",id).commit();
+                    runOnUiThread(()->{reading=false;pending();});
+                    session.commit(receiver.getIntentSender());committed=true;
+                }
+            }catch(Exception e){
+                String why=e instanceof SecurityException?"ACCESS_RESTRICTED":
+                    e instanceof IOException?"IO_ERROR":"SESSION_ERROR";
+                state(this).edit().remove("session").apply();
+                runOnUiThread(()->problem("Проверка остановлена","Проверьте доступ к файлу и свободное место на телефоне.",why));
+            }finally{
+                if(id>=0&&!committed)try{pi.abandonSession(id);}catch(RuntimeException ignored){}
+            }
+        },"TiktokF local check").start();
+    }
+    private void pending(){
+        checked=false;code=null;
+        show("Ждём ответ Android","Подтвердите установку в системном окне, если хотите продолжить.",
+                "Результат появится здесь. Защиту телефона отключать не нужно.","");
+    }
+    private void confirm(){
+        Intent i=confirmation;
+        if(i==null)return;
+        confirmation=null;
+        try{startActivity(i);}
+        catch(RuntimeException e){
+            int id=state(this).getInt("session",-1);
+            if(id>=0)try{getPackageManager().getPackageInstaller().abandonSession(id);}catch(RuntimeException ignored){}
+            problem("Окно не открылось","Android не смог показать запрос установки.","NO_CONFIRMATION");
+        }
+    }
+    private void showResult(SharedPreferences p){
+        int status=p.getInt("result",-999);
+        reading=false;checked=false;code=p.getString("code","STATUS_"+status);
+        if(status==PackageInstaller.STATUS_SUCCESS){
+            code=null;
+            show("TiktokF установлен","Откройте TiktokF с бело-мятным значком в списке приложений.",
+                    "Проверка завершена. Эту утилиту можно удалить.","Проверить ещё раз");return;
+        }
+        String text;
+        switch(status){
+            case PackageInstaller.STATUS_FAILURE_BLOCKED:text="Система заблокировала установку. Оставьте защиту включённой.";break;
+            case PackageInstaller.STATUS_FAILURE_ABORTED:text="Установка прервана.";break;
+            case PackageInstaller.STATUS_FAILURE_INVALID:text="Android отклонил пакет.";break;
+            case PackageInstaller.STATUS_FAILURE_CONFLICT:text="Android обнаружил конфликт приложений. Оригинальный TikTok не удаляйте.";break;
+            case PackageInstaller.STATUS_FAILURE_INCOMPATIBLE:text="Android сообщил о несовместимости пакета с телефоном.";break;
+            case PackageInstaller.STATUS_FAILURE_STORAGE:text="Проверьте свободное место в памяти телефона.";break;
+            default:text="Система не завершила установку.";
+        }
+        show("Ответ Android",text,"Код  ·  "+code,"Повторить проверку");
+    }
+    public static final class Result extends BroadcastReceiver{
+        @Override public void onReceive(Context context,Intent i){
+            if(!ACTION.equals(i.getAction()))return;
+            SharedPreferences p=state(context);
+            int id=p.getInt("session",-1);
+            if(id<0 || id!=i.getIntExtra(PackageInstaller.EXTRA_SESSION_ID,-2))return;
+            int status=i.getIntExtra(PackageInstaller.EXTRA_STATUS,PackageInstaller.STATUS_FAILURE);
+            Check a=visible.get();
+            if(status==PackageInstaller.STATUS_PENDING_USER_ACTION){
+                confirmation=i.getParcelableExtra(Intent.EXTRA_INTENT);
+                if(a!=null && !a.isFinishing())a.confirm();
+                return;
+            }
+            String msg=i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+            Matcher m=Pattern.compile("\\bINSTALL_(?:FAILED|PARSE_FAILED)_[A-Z0-9_]+\\b").matcher(msg==null?"":msg);
+            String reason="STATUS_"+status+(m.find()?"  /  "+m.group():"");
+            int vr=i.getIntExtra("android.content.pm.extra.DEVELOPER_VERIFICATION_FAILURE_REASON",-1);
+            if(vr>=0)reason+="  /  VERIFICATION_"+vr;
+            confirmation=null;
+            p.edit().clear().putInt("result",status).putString("code",reason).apply();
+            if(a!=null&&!a.isFinishing())a.showResult(p);
+        }
+    }
+}
