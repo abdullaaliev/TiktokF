@@ -1,0 +1,98 @@
+"""Sign only the matching, explicitly selected build. Never install on a device."""
+import json
+import os
+import re
+import secrets
+from pathlib import Path
+import subprocess as sp
+from zipfile import ZipFile
+from build import (APK, BT, INPUTS, PUBLISHER, REPORT, RUNTIME, UNSIGNED,
+                   check_tools, digest, plan, require, verify_signature)
+
+OUT = Path('out/TiktokF-v1.0.0-arm64.apk')
+KEYS = Path('.signing')
+KEY = KEYS/'tiktokf.p12'
+PASSFILE = KEYS/'password'
+SIGNER = KEYS/'cert.sha256'
+ALIAS = 'tiktokf'
+
+def ensure_key():
+    KEYS.mkdir(mode=0o700,exist_ok=True)
+    require(not KEYS.is_symlink() and KEYS.stat().st_mode & 0o077 == 0, 'Private directory needed')
+    if KEY.exists():
+        require(PASSFILE.exists() and SIGNER.exists(), 'Restore key backup before signing')
+        return
+    require(not OUT.exists() and not SIGNER.exists(), 'Restore existing key, do not rotate')
+    with PASSFILE.open('x') as secret:
+        secret.write(secrets.token_urlsafe(36)+'\n')
+    sp.run([RUNTIME/'bin/keytool','-genkeypair','-alias',ALIAS,'-storetype','PKCS12',
+            '-keystore',KEY,'-storepass:file',PASSFILE,'-keyalg','RSA','-keysize','3072',
+            '-validity','12000','-dname','CN=TiktokF Local Build, O=Personal Android Builds',
+            '-noprompt'],check=True)
+    cert = sp.check_output([RUNTIME/'bin/keytool','-exportcert','-alias',ALIAS,'-keystore',KEY,
+                            '-storepass:file',PASSFILE])
+    import hashlib
+    SIGNER.write_text(hashlib.sha256(cert).hexdigest()+'\n')
+
+def aapt(*args):
+    return sp.check_output([BT/'aapt2','dump',*args],text=True)
+
+def validate(apk,overrides):
+    sp.run([BT/'zipalign','-c','-P','16','4',apk],check=True)
+    metadata = aapt('badging',apk)
+    for required in ("name='com.zhiliaoapp.musically'", "versionCode='2024801030'", "versionName='48.1.3'",
+                     "application-label-ru:'TiktokF'", "native-code: 'arm64-v8a'"):
+        require(required in metadata, required)
+    extra = set(aapt('permissions',apk).splitlines()) - set(aapt('permissions',APK).splitlines())
+    require(extra == {"uses-permission: name='android.permission.RECEIVE_BOOT_COMPLETED'",
+                      "uses-permission: name='android.permission.SCHEDULE_EXACT_ALARM' maxSdkVersion='32'",
+                      "uses-permission: name='android.permission.USE_EXACT_ALARM'"}, extra)
+    manifest = aapt('xmltree',apk,'--file','AndroidManifest.xml')
+    receiver = manifest.split('"app.morphe.extension.tiktok.inbox.AutoStreakReceiver"',1)[1].split('E: intent-filter',1)[0]
+    for attr in ['enabled','exported']:
+        require(re.search(r'android:'+attr+r'\(0x[0-9a-f]+\)=false',receiver),attr)
+    with ZipFile(apk) as archive:
+        require(archive.testzip() is None,'Corrupted APK')
+        require(json.loads(archive.read('assets/hushfeed-defaults-v1.json')) == overrides,'Unexpected defaults')
+        require(all(not name.startswith('lib/') or name.startswith('lib/arm64-v8a/') for name in archive.namelist()),'ABI')
+        # TikTok already packages two Google libraries' certificate stores.
+        # Keep the original entries unchanged and reject any new ones.
+        def stores(z):
+            return sorted((entry.filename,z.read(entry)) for entry in z.infolist()
+                          if entry.filename.lower().endswith(('.p12','.jks','.keystore')))
+        with ZipFile(APK) as original:
+            require(stores(archive)==stores(original),'Added or changed a key store')
+    return sorted(extra)
+
+def main():
+    check_tools()
+    os.umask(0o077)
+    expected = json.loads(Path('checks/build.json').read_text())
+    for name, file in [('artifact', UNSIGNED), ('profile', Path('profile.json')), ('report', REPORT)]:
+        require(digest(file)==expected[name], f'{name} changed. Build again before signing.')
+    for name,value in INPUTS.items():
+        require(digest(name)==value,name)
+    profile,_,overrides = plan()
+    report = json.loads(REPORT.read_text())
+    require(report['packageName']=='com.zhiliaoapp.musically' and report['packageVersion']=='48.1.3','Wrong base')
+    require(Path(report['outputPath']).resolve()==UNSIGNED.resolve(), 'Report mismatch')
+    require(report['success'] and not report['failedPatches'] and
+            sorted(report['appliedPatches'])==sorted(profile),'Patches differ')
+    require(report['stepResults'] and all(s['success'] for s in report['stepResults']), 'Patch error')
+    sp.run([BT/'zipalign','-c','-P','16','4',UNSIGNED],check=True)
+    ensure_key()
+    temp = Path('work/candidate.apk')
+    sp.run([BT/'apksigner','sign','--ks',KEY,'--ks-key-alias',ALIAS,'--ks-pass','file:'+str(PASSFILE),
+            '--v4-signing-enabled','false','--out',temp,UNSIGNED],check=True)
+    cert = verify_signature(temp,'checks/signed.txt')
+    require(cert == SIGNER.read_text().strip() and cert!=PUBLISHER,'Wrong signer')
+    new_perms = validate(temp,overrides)
+    details = {'file':OUT.name,'bytes':temp.stat().st_size,'sha256':digest(temp),
+               'signer_sha256':cert,'original_signer_sha256':PUBLISHER,
+               'base_sha256':INPUTS[APK],'patches':report['appliedPatches'],'defaults_changed':overrides,
+               'new_permissions':new_perms,'alignment_16kb':True,'messages_on_install':False}
+    temp.replace(OUT)
+    (OUT.parent/'verification.json').write_text(json.dumps(details,indent=2,ensure_ascii=False)+'\n')
+    print(OUT,details['bytes'],details['sha256'])
+if __name__=='__main__':
+    main()

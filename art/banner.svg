@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="372" viewBox="0 0 1280 372" role="img" aria-labelledby="name description" font-family="Helvetica Neue, Arial, Liberation Sans, sans-serif">
+  <title id="name">TiktokF для Galaxy Z Fold8</title>
+  <desc id="description">Android, ARM64. На раскрытом экране слева показано видео с горным озером, справа открыты комментарии.</desc>
+  <defs>
+    <radialGradient id="backdrop" cx=".73" cy=".44" r=".61">
+      <stop stop-color="#213b3d"/><stop offset=".52" stop-color="#182224"/><stop offset="1" stop-color="#111416"/>
+    </radialGradient>
+    <linearGradient id="alloy" x2=".12" y2="1">
+      <stop stop-color="#9aa6a9"/><stop offset=".028" stop-color="#414e51"/>
+      <stop offset=".19" stop-color="#172123"/><stop offset=".62" stop-color="#536266"/>
+      <stop offset=".93" stop-color="#313a3c"/><stop offset="1" stop-color="#89989a"/>
+    </linearGradient>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#132c37"/><stop offset=".27" stop-color="#287575"/>
+      <stop offset=".47" stop-color="#70e0ca"/><stop offset=".7" stop-color="#c1f3ce"/>
+      <stop offset="1" stop-color="#fcf0d7"/>
+    </linearGradient>
+    <linearGradient id="water" x2="0" y2="1">
+      <stop stop-color="#79d7c4"/><stop offset=".27" stop-color="#397a76"/>
+      <stop offset=".77" stop-color="#123a3f"/><stop offset="1" stop-color="#09252d"/>
+    </linearGradient>
+    <linearGradient id="shadow" x2="1" y2="0">
+      <stop stop-color="#061115" stop-opacity="0"/><stop offset=".47" stop-color="#061115" stop-opacity=".46"/>
+      <stop offset=".65" stop-color="#969fa3" stop-opacity=".12"/><stop offset="1" stop-color="#061115" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="panel" x2="0" y2="1">
+      <stop stop-color="#25292d"/><stop offset="1" stop-color="#171a1d"/>
+    </linearGradient>
+    <clipPath id="screen">
+      <path d="M0 25Q0 0 25 0H212V290H25Q0 290 0 265Z"/>
+    </clipPath>
+  </defs>
+
+  <path fill="url(#backdrop)" d="M0 0H1280V372H0Z"/>
+  <g stroke="#75c5b7" fill="none" stroke-width="1">
+    <g opacity=".11">
+      <path d="M570 372C744 279 622 106 829 -5"/>
+      <path d="M601 372C753 288 643 122 850 -5"/>
+      <path d="M632 372C762 297 664 138 871 -5"/>
+      <path d="M663 372C771 306 685 154 892 -5"/>
+      <path d="M694 372C780 315 706 170 913 -5"/>
+      <path d="M725 372C789 324 727 186 934 -5"/>
+      <path d="M756 372C798 333 748 202 955 -5"/>
+      <path d="M787 372C807 342 769 218 976 -5"/>
+      <path d="M818 372C816 351 790 234 997 -5"/>
+    </g>
+    <g opacity=".15">
+      <path d="M1034 372C1168 280 1130 100 1280 37"/>
+      <path d="M1056 372C1183 295 1146 130 1280 65"/>
+      <path d="M1078 372C1198 310 1162 160 1280 93"/>
+      <path d="M1100 372C1213 325 1178 190 1280 121"/>
+      <path d="M1122 372C1228 340 1194 220 1280 149"/>
+      <path d="M1144 372C1243 355 1210 250 1280 177"/>
+      <path d="M1166 372C1258 370 1226 280 1280 205"/>
+    </g>
+  </g>
+
+  <g fill="#72e8d2" transform="translate(78 103) scale(3.12)">
+    <path d="M1 3.2Q1 1 3.1 1.7L14 5.3V30L2.8 26.3Q1 25.7 1 23.8Z"/>
+    <path d="M18 5.3L28.9 1.7Q31 1 31 3.2V7.7L24 10V14.2L30 12.2V18.3L24 20.3V28L18 30Z"/>
+  </g>
+  <text x="198" y="194" font-size="118" font-weight="700" letter-spacing="-3.4" fill="#f7faf9">TiktokF</text>
+  <text x="82" y="263" font-size="32" letter-spacing="-.8" fill="#d5ddde">Для Galaxy Z Fold8</text>
+  <path stroke="#516060" stroke-width="1.5" d="M382 240V265"/>
+  <text x="408" y="262" font-size="23" font-weight="500" letter-spacing=".1" fill="#72e8d2">Android · ARM64</text>
+
+  <g transform="translate(949 186) rotate(-2.2)">
+    <path fill="#05090a" opacity=".58" d="M-219 -106Q-219 -157 -176 -152L1 -141L191 -152Q229 -156 229 -108V132Q229 164 192 166L1 178L-183 166Q-219 165 -219 134Z"/>
+    <rect fill="#606f71" x="220" y="-89" width="5" height="49" rx="2.5"/>
+    <rect fill="#738082" x="220" y="-23" width="5" height="28" rx="2.5"/>
+    <path fill="url(#alloy)" stroke="#90a5a5" stroke-width="1.2" d="M-222 -132Q-222 -164 -190 -162L-3 -151Q0 -150 3 -151L190 -162Q222 -164 222 -132V112Q222 143 191 145L5 156Q0 157 -5 156L-191 145Q-222 143 -222 112Z"/>
+    <path fill="#050708" d="M-218 -130Q-218 -161 -188 -159L-3 -148Q0 -147 3 -148L188 -159Q218 -161 218 -130V110Q218 139 190 141L4 152Q0 153 -4 152L-190 141Q-218 139 -218 110Z"/>
+    <g transform="matrix(1 .06 0 1 -212 -153)" clip-path="url(#screen)">
+      <path fill="url(#sky)" d="M0 0H212V195H0Z"/>
+      <g fill="#dcfff2">
+        <circle cx="32" cy="39" r=".9"/><circle cx="76" cy="32" r=".8"/>
+        <circle cx="169" cy="49" r="1.2"/><circle cx="184" cy="29" r=".7"/>
+        <circle cx="62" cy="62" r=".8"/><circle cx="115" cy="20" r=".75"/>
+        <circle cx="50" cy="81" r="1.3"/><circle cx="177" cy="65" r=".7"/>
+      </g>
+      <circle cx="122" cy="92" r="56" fill="none" stroke="#dcfff2" opacity=".25"/>
+      <circle cx="122" cy="92" r="44" fill="none" stroke="#dcfff2" opacity=".41"/>
+      <circle cx="122" cy="92" r="32" fill="#eaffdf"/>
+      <path fill="#8ad2be" d="M0 158L41 136L65 139L87 127L102 129L126 113L135 116L145 109L153 110L184 94L212 90V192H0Z"/>
+      <path fill="#56ab9f" d="M0 115L18 119L34 111L52 114L60 112L76 125L86 128L106 145L134 161L147 164L182 187H0Z"/>
+      <path fill="#388482" d="M212 86L191 103L179 106L158 131L147 134L132 150L120 155L107 173L90 186H212Z"/>
+      <path fill="#225f62" d="M0 100L23 127L31 126L54 150L63 150L78 163L88 163L112 181L124 185H0Z"/>
+      <path fill="#14434c" d="M212 122L195 132L183 151L169 157L161 167L146 170L120 187H212Z"/>
+      <path fill="#0c333a" d="M0 144L18 150L27 159L36 158L41 164L53 166L63 176L80 179L95 185H0Z"/>
+      <path d="M20 120L34 111L52 114L60 112L76 125L86 128L106 145M122 154L132 150L147 134L158 131L179 106M148 170L161 167L169 157L183 151L195 132M31 126L54 150L63 150L78 163L88 163L112 181" fill="none" stroke="#bddfbf" stroke-opacity=".58" stroke-width="1"/>
+      <path fill="url(#water)" d="M0 185H212V290H0Z"/>
+      <path fill="#16444c" opacity=".75" d="M0 185H96L62 189L91 190L32 197L48 199L0 212ZM212 185H136L173 188L161 190L206 197L196 200L212 203Z"/>
+      <g stroke-linecap="round" fill="none">
+        <path stroke="#e4fdd1" stroke-width="1.7" d="M97 185H147M106 189H134M111 194H130M102 199H122M119 202H135M116 208H126M106 216H120M124 221H134M118 229H122"/>
+        <path stroke="#bcead3" stroke-opacity=".55" d="M69 192H84M159 198H168M86 204H98M120 210H147M43 213H82M153 222H182M79 227H97M129 231H144M97 238H120M154 247H173"/>
+      </g>
+      <path fill="#0b2b31" d="M0 229L10 225L27 229L34 232L47 232L54 237L65 237L88 244L45 246L23 251L0 251ZM212 216L202 220L187 220L171 227L155 228L182 231L202 229L212 230Z"/>
+      <path fill="#081e25" d="M212 235L184 240L177 244L149 246L142 249L93 258L0 265V290H212Z"/>
+      <path fill="#f5fffa" d="M22 263L32 269L22 275Z"/>
+      <path stroke="#effefa" stroke-opacity=".43" stroke-width="2.7" stroke-linecap="round" d="M43 269H188"/>
+      <path stroke="#72e8d2" stroke-width="2.7" stroke-linecap="round" d="M43 269H111"/>
+      <circle fill="#edfefa" cx="111" cy="269" r="3.7"/>
+    </g>
+
+    <g transform="matrix(1 -.06 0 1 0 -140.28)">
+      <path fill="url(#panel)" d="M0 0H187Q212 0 212 25V265Q212 290 187 290H0Z"/>
+      <circle cx="164" cy="12" r="4.3" fill="#090e11"/>
+      <circle cx="164" cy="12" r="1.7" fill="#151c27"/>
+      <text x="20" y="36" font-size="15" font-weight="600" letter-spacing="-.3" fill="#f0f3f4">Комментарии</text>
+      <path stroke="#bdc6c8" stroke-linecap="round" stroke-width="1.7" d="M186 26L195 35M186 35L195 26"/>
+      <path stroke="#3b4246" d="M19 48H195M19 247H195"/>
+
+      <g transform="translate(31 75)">
+        <circle r="13" fill="#83d1be"/>
+        <path fill="#2b7471" d="M-12 5Q-4 -9 5 -4L13 0A13 13 0 0 1 -12 5"/>
+        <path fill="#134650" d="M-5 12Q-2 2 12 -5A13 13 0 0 1 -5 12"/>
+      </g>
+      <g transform="translate(31 129)">
+        <circle r="13" fill="#c1a8da"/>
+        <path fill="#695980" d="M-13 0Q-5 1 -3 -12.65A13 13 0 0 1 13 0Q5 0 3 12.65A13 13 0 0 1 -13 0"/>
+        <circle cx="1" cy="0" r="5" fill="#d4c3e3"/>
+      </g>
+      <g transform="translate(31 169)">
+        <circle r="13" fill="#f1ccac"/>
+        <path fill="#a9694f" d="M-13 0L13 0A13 13 0 0 1 -13 0"/>
+        <circle r="7" fill="#e69870"/>
+      </g>
+      <g transform="translate(31 222)">
+        <circle r="13" fill="#98b9df"/>
+        <path fill="#486383" d="M-12 5L-4 -5L0 1L6 -6L13 0A13 13 0 0 1 -12 5"/>
+      </g>
+      <g fill="none" stroke-linecap="round" stroke-width="4">
+        <path stroke="#929da4" d="M55 66H101M55 120H115M55 160H95M55 213H108"/>
+        <path stroke="#d4dddd" d="M55 79H159M55 89H133M55 133H146M55 173H161M55 183H120M55 226H149"/>
+      </g>
+      <g fill="none" stroke="#829095" stroke-width="1.3">
+        <path d="M189 84Q178 76 184 73Q187 72 189 75Q191 72 194 73Q200 76 189 84Z"/>
+        <path d="M189 138Q178 130 184 127Q187 126 189 129Q191 126 194 127Q200 130 189 138Z" fill="#72e8d2" stroke="#72e8d2"/>
+        <path d="M189 178Q178 170 184 167Q187 166 189 169Q191 166 194 167Q200 170 189 178Z"/>
+        <path d="M189 231Q178 223 184 220Q187 219 189 222Q191 219 194 220Q200 223 189 231Z"/>
+      </g>
+      <rect x="18" y="256" width="177" height="23" rx="11.5" fill="#30363a"/>
+      <path d="M31 264V272" stroke="#9eaaae" stroke-width="1.4"/>
+      <path fill="#72e8d2" d="M174 262L186 267.5L174 273L176 268.6L181 267.5L176 266.4Z"/>
+    </g>
+    <path fill="url(#shadow)" d="M-13 -141L0 -140.28L13 -141V149L0 149.72L-13 149Z"/>
+  </g>
+</svg>

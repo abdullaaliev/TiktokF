@@ -1,0 +1,125 @@
+import com.android.tools.smali.dexlib2.Opcode;
+import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile;
+import com.android.tools.smali.dexlib2.iface.ClassDef;
+import com.android.tools.smali.dexlib2.iface.Method;
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction;
+import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction35c;
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
+import com.android.tools.smali.dexlib2.immutable.ImmutableClassDef;
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod;
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation;
+import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction35c;
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference;
+import com.android.tools.smali.dexlib2.writer.io.FileDataStore;
+import com.android.tools.smali.dexlib2.writer.pool.DexPool;
+import java.io.BufferedInputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Connect the selected call sites in the Metra 0.11.0 extension to TiktokFBridge. */
+public final class Connect {
+    private static final String BASE = "Lapp/morphe/extension/tiktok/";
+    private static final String DL = BASE + "download/";
+    private static final String OVERLAY = BASE + "blockauthor/BlockAuthorOverlay;";
+    private static final String BRIDGE = DL + "TiktokFBridge;";
+    private static final String SUBMIT = "submit(Ljava/lang/String;Ljava/lang/String;I"
+            + "Ljava/lang/Runnable;Ljava/lang/Runnable;)" + DL + "MediaJobScheduler$Job;";
+
+    private record Link(String owner, String caller, String target, String bridgeMethod) {}
+
+    // Restrict the two shared helpers to the download button. Other buttons and
+    // the regular OriginalPhotos.start entry point must keep their own behavior.
+    private static final List<Link> LINKS = List.of(
+        new Link(DL + "OriginalPhotos;", "startFromButton(Ljava/lang/Object;Landroid/content/Context;ZZ)V",
+            DL + "QualityChoice;->offer(Ljava/lang/Object;Landroid/content/Context;)Z", "offer"),
+        new Link(DL + "SaveProgress;", SUBMIT, DL + "MediaJobScheduler;->" + SUBMIT, "submit"),
+        new Link(DL + "VideoDownloads;", "$r8$lambda$KRtlp7qDJHX1YfYD31K234NVF8o",
+            DL + "SaveNotice;->savedVideo(Ljava/lang/String;" + DL + "MediaFileWriter$Saved;)V", "savedVideo"),
+        new Link(DL + "VideoDownloads;", "$r8$lambda$2neVJiU4WPR3bD5VrkLx68z204s",
+            DL + "SavedVideoArchive;->offer(" + DL + "MediaFileWriter$Saved;Ljava/lang/Runnable;Ljava/lang/Runnable;)V", "offer"),
+        new Link(OVERLAY, "createDownloadButton(Landroid/app/Activity;)Landroid/view/View;",
+            OVERLAY + "->installDrag(Landroid/view/View;)V", "style")
+    );
+
+    private static Method connect(Method method, Link link) {
+        var body = method.getImplementation();
+        if (body == null) throw new IllegalStateException("Нет тела метода " + method);
+        var code = new ArrayList<Instruction>();
+        int hits = 0;
+        for (var instruction : body.getInstructions()) {
+            if (instruction.getOpcode() == Opcode.INVOKE_STATIC
+                    && instruction instanceof Instruction35c call
+                    && call.getReference() instanceof MethodReference ref
+                    && ref.toString().equals(link.target())) {
+                var bridge = new ImmutableMethodReference(BRIDGE, link.bridgeMethod(),
+                        ref.getParameterTypes(), ref.getReturnType());
+                code.add(new ImmutableInstruction35c(call.getOpcode(), call.getRegisterCount(),
+                        call.getRegisterC(), call.getRegisterD(), call.getRegisterE(),
+                        call.getRegisterF(), call.getRegisterG(), bridge));
+                hits++;
+            } else {
+                code.add(instruction);
+            }
+        }
+        if (hits != 1) throw new IllegalStateException("Ожидался один вызов " + link.target() + ", найдено " + hits);
+        var updated = new ImmutableMethodImplementation(body.getRegisterCount(), code,
+                body.getTryBlocks(), body.getDebugItems());
+        return new ImmutableMethod(method.getDefiningClass(), method.getName(), method.getParameters(),
+                method.getReturnType(), method.getAccessFlags(), method.getAnnotations(),
+                method.getHiddenApiRestrictions(), updated);
+    }
+
+    private static ClassDef connect(ClassDef cls, Link link) {
+        var methods = new ArrayList<Method>();
+        int hits = 0;
+        for (var method : cls.getMethods()) {
+            if (method.getName().equals(link.caller())
+                    || method.toString().equals(cls.getType() + "->" + link.caller())) {
+                methods.add(connect(method, link));
+                hits++;
+            } else {
+                methods.add(method);
+            }
+        }
+        if (hits != 1) throw new IllegalStateException("Метод не найден или неоднозначен: " + link.caller());
+        return new ImmutableClassDef(cls.getType(), cls.getAccessFlags(), cls.getSuperclass(),
+                cls.getInterfaces(), cls.getSourceFile(), cls.getAnnotations(), cls.getFields(), methods);
+    }
+
+    public static void main(String[] args) throws Exception {
+        if (args.length != 2) throw new IllegalArgumentException("Connect <входной DEX Metra> <выходной .dex>");
+        var input = Path.of(args[0]);
+        var output = Path.of(args[1]).toAbsolutePath();
+        if (!output.toString().endsWith(".dex") || (Files.exists(output) && Files.isSameFile(input, output))) {
+            throw new IllegalArgumentException("Укажите отдельный выходной файл .dex");
+        }
+        DexBackedDexFile dex;
+        try (var in = new BufferedInputStream(Files.newInputStream(input))) {
+            dex = DexBackedDexFile.fromInputStream(null, in);
+        }
+        var pending = new ArrayList<>(LINKS);
+        var pool = new DexPool(dex.getOpcodes());
+        for (var cls : dex.getClasses()) {
+            ClassDef updated = cls;
+            String owner = cls.getType();
+            for (var link : LINKS) {
+                if (!link.owner().equals(owner)) continue;
+                updated = connect(updated, link);
+                pending.remove(link);
+            }
+            pool.internClass(updated);
+        }
+        if (!pending.isEmpty()) throw new IllegalStateException("Не найдены вызовы Metra: " + pending);
+        var temp = Files.createTempFile(output.getParent(), ".connect-", ".dex");
+        try {
+            pool.writeTo(new FileDataStore(temp.toFile()));
+            Files.move(temp, output, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+        System.out.println("Подключено вызовов Metra: " + LINKS.size());
+    }
+}
