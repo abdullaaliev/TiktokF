@@ -10,9 +10,10 @@ src=diagnostic
 mkdir -p work out
 tmp=$(mktemp -d "$PWD/work/check.XXXXXX")
 mkdir -p "$tmp/classes" "$tmp/dex"
+python3 "$src/blocks.py" out/TiktokF-v1.1.0-arm64.apk "$tmp/assets"
 "$tools/aapt2" compile --dir "$src/res" -o "$tmp/res.zip"
-"$tools/aapt2" link --manifest "$src/AndroidManifest.xml" -I "$android" -o "$tmp/app.apk" "$tmp/res.zip"
-"${JAVAC:-$JAVA_HOME/bin/javac}" -proc:none --release 8 -encoding UTF-8 -cp "$android" -d "$tmp/classes" "$src"/Check.java
+"$tools/aapt2" link --manifest "$src/AndroidManifest.xml" -I "$android" -A "$tmp/assets" -0 bin -o "$tmp/app.apk" "$tmp/res.zip"
+"${JAVAC:-$JAVA_HOME/bin/javac}" -proc:none --release 8 -encoding UTF-8 -cp "$android" -d "$tmp/classes" "$src"/Check.java "$src"/Recovery.java
 "$JAVA_HOME/bin/java" -cp "$tools/lib/d8.jar" com.android.tools.r8.D8 --min-api 29 --lib "$android" --output "$tmp/dex" "$tmp/classes"/dev/tiktokf/check/*.class
 zip -qj "$tmp/app.apk" "$tmp/dex/classes.dex"
 "$tools/zipalign" -P 16 4 "$tmp/app.apk" "$tmp/aligned.apk"
@@ -23,7 +24,7 @@ grep -q -F "Signer #1 certificate SHA-256 digest: $(cat .signing/cert.sha256)" "
 test "$(grep -c '^uses-permission:' "$tmp/permissions.txt")" -eq 1
 grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' "$tmp/permissions.txt"
 cat "$tmp/permissions.txt"
-cp "$tmp/check.apk" out/TiktokF-Check-1.0.apk
+cp "$tmp/check.apk" out/TiktokF-Check-1.1.apk
 cd out
-shasum -a 256 TiktokF-Check-1.0.apk > TiktokF-Check-1.0.apk.sha256
-cat TiktokF-Check-1.0.apk.sha256
+shasum -a 256 TiktokF-Check-1.1.apk > TiktokF-Check-1.1.apk.sha256
+cat TiktokF-Check-1.1.apk.sha256

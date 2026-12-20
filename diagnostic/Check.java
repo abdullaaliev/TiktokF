@@ -37,6 +37,8 @@ public final class Check extends Activity {
     private ProgressBar progress;
     private Uri source;
     private boolean reading, checked;
+    private File restored;
+    private int repaired;
     private String code;
     private int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
     private static SharedPreferences state(Context c){return c.getSharedPreferences("check", MODE_PRIVATE);}
@@ -80,7 +82,7 @@ public final class Check extends Activity {
         col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(24),dp(28),dp(24),dp(28));
         center.addView(col,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER)); resize();
-        label("TiktokF   /   Проверка установки",15,MINT,0,true);
+        label("TiktokF   /   Проверка 1.1",15,MINT,0,true);
         title=label("",30,LIGHT,22,true);
         detail=label("",17,LIGHT,12,false);
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
@@ -107,6 +109,11 @@ public final class Check extends Activity {
     @Override public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);resize();}
     @Override protected void onStart(){super.onStart();visible=new WeakReference<>(this);}
     @Override protected void onStop(){if(visible.get()==this)visible.clear();super.onStop();}
+    @Override protected void onDestroy(){discardCopy();super.onDestroy();}
+    private void discardCopy(){
+        if(restored!=null){restored.delete();restored=null;}
+        repaired=0;
+    }
     @Override protected void onResume(){
         super.onResume();
         if(reading) return;
@@ -129,9 +136,9 @@ public final class Check extends Activity {
         copy.setVisibility(code==null?View.GONE:View.VISIBLE);
     }
     private void startScreen(){
-        checked=false;code=null;
+        checked=false;code=null;discardCopy();
         show("Проверить APK","Выберите файл TiktokF-v1.1.0-arm64.apk в «Загрузках».",
-                "Сначала проверим размер и контрольную сумму файла на телефоне. Только после этого можно отдельно запросить установку и узнать её результат.",
+                "Если часть данных повреждена, попробуем восстановить точную копию на телефоне. Исходный файл останется без изменений. Установку нужно подтвердить отдельно.",
                 "Выбрать APK");
     }
     private void next(){
@@ -162,18 +169,52 @@ public final class Check extends Activity {
     }
     private void ready(){
         boolean allowed=getPackageManager().canRequestPackageInstalls();
-        show("Файл совпадает","TiktokF 1.1.0   ·   400 МБ\nSHA-256 совпал с файлом релиза.",
+        String header=restored==null?"Файл совпадает":"Копия восстановлена";
+        String description=restored==null?"TiktokF 1.1.0   ·   400 МБ":
+                "Исправлено блоков — "+repaired+". Используйте копию из этого окна.";
+        show(header,description+"\nSHA-256 совпал с файлом релиза.",
                 allowed?"Android попросит подтвердить установку TiktokF и сообщит результат. Официальное приложение останется на месте."
                 :"Чтобы получить код ошибки, этому приложению нужно право запрашивать установку. Разрешение действует до отзыва. Не отключайте системную защиту. После проверки утилиту можно удалить.",
                 allowed?"Запросить установку":"Настройки этого источника");
     }
     private void problem(String head,String text,String reason){
-        reading=false;checked=false;code=reason;
+        discardCopy();reading=false;checked=false;code=reason;
         show(head,text,"Код  ·  "+reason,"Выбрать APK ещё раз");
+    }
+    private void recover(Uri chosen, String prefix) {
+        runOnUiThread(()->{
+            progress.setProgress(0);
+            show("Проверка по блокам","Файл отличается. Восстанавливаем отдельную копию и проверяем её целиком.",
+                    "Сохранённый в «Загрузках» файл не изменится. Оставьте это окно открытым.","");
+        });
+        File temporary=null;
+        boolean readyForVerification=false;
+        try(InputStream original=getContentResolver().openInputStream(chosen);
+            InputStream data=getAssets().open("blocks.bin")){
+            if(original==null)throw new IOException();
+            temporary=File.createTempFile("verified-", ".bin",getCacheDir());
+            int corrected=Recovery.rebuild(original,data,temporary,FILE_SIZE,HASH,
+                    value->runOnUiThread(()->progress.setProgress(value)));
+            File candidate=temporary;
+            readyForVerification=true;
+            runOnUiThread(()->{
+                if(isDestroyed()||isFinishing()){candidate.delete();return;}
+                restored=candidate;repaired=corrected;reading=false;checked=true;ready();
+            });
+        }catch(Recovery.Damaged failed){
+            runOnUiThread(()->problem("Нужна новая копия","Не удалось восстановить точный APK. Скачайте ZIP из релиза, распакуйте и выберите файл из него.",
+                    "SHA256_MISMATCH / "+prefix+" / BLOCKS_"+failed.count));
+        }catch(Exception error){
+            runOnUiThread(()->problem("Не удалось создать копию","Проверьте свободное место и доступ к файлу.",
+                    "RECOVERY_IO / "+prefix));
+        }finally{
+            if(!readyForVerification&&temporary!=null)temporary.delete();
+        }
     }
     private void inspect(boolean install){
         if(source==null || reading)return;
         final Uri chosen=source;
+        final File local=restored;
         reading=true;code=null;progress.setProgress(0);progress.setIndeterminate(false);
         show(install?"Подготовка APK":"Проверка файла",install?"Повторно сверяем файл при передаче в Android.":"Сверяем размер и SHA-256.",
                 "Оставьте это окно открытым.","");
@@ -192,7 +233,7 @@ public final class Check extends Activity {
                 try(Session session=install?pi.openSession(id):null){
                     MessageDigest hash=MessageDigest.getInstance("SHA-256");
                     long count=0;int last=-1;
-                    try(InputStream input=getContentResolver().openInputStream(chosen);
+                    try(InputStream input=local==null?getContentResolver().openInputStream(chosen):new FileInputStream(local);
                         OutputStream out=install?session.openWrite("base.apk",0,FILE_SIZE):null){
                         if(input==null)throw new IOException();
                         byte[] block=new byte[256*1024];int n;
@@ -206,10 +247,10 @@ public final class Check extends Activity {
                         }
                         if(install)session.fsync(out);
                     }
-                    StringBuilder hex=new StringBuilder();
-                    for(byte b:hash.digest())hex.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
-                    if(count!=FILE_SIZE || !HASH.contentEquals(hex)){
-                        String why=count!=FILE_SIZE?"FILE_SIZE_MISMATCH":"SHA256_MISMATCH";
+                    String hex=Recovery.hex(hash.digest());
+                    if(count!=FILE_SIZE || !HASH.equals(hex)){
+                        if(!install && count==FILE_SIZE){recover(chosen,hex.substring(0,12));return;}
+                        String why=count!=FILE_SIZE?"FILE_SIZE_MISMATCH":"SHA256_MISMATCH / "+hex.substring(0,12);
                         runOnUiThread(()->problem("Файл отличается","Выберите TiktokF 1.1.0 из закрытого релиза. Этот файл не передан на установку.",why));return;
                     }
                     if(!install){runOnUiThread(()->{reading=false;checked=true;ready();});return;}
@@ -233,7 +274,7 @@ public final class Check extends Activity {
         },"TiktokF local check").start();
     }
     private void pending(){
-        checked=false;code=null;
+        discardCopy();checked=false;code=null;
         show("Ждём ответ Android","Подтвердите установку в системном окне, если хотите продолжить.",
                 "Результат появится здесь. Защиту телефона отключать не нужно.","");
     }
