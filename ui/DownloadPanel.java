@@ -48,14 +48,33 @@ public final class DownloadPanel {
         button.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
             final View.OnLayoutChangeListener resize=(v,l,t,r,b,ol,ot,or,ob)->button.post(()->anchor(button));
             View parent;
+            boolean covered;
+            // In 48.1.3 the feed can be preloaded behind the onboarding form.
+            // Look at the presence of the two static labels only, never at the input.
+            final ViewTreeObserver.OnGlobalLayoutListener guard=()->{
+                View root=button.getRootView();
+                View title=root.findViewById(0x7f0a03af);
+                View note=title==null?null:root.findViewById(0x7f0a03ae);
+                boolean blocked=note!=null && note.isShown() && title.isShown();
+                if(blocked==covered) return;
+                covered=blocked;
+                button.setAlpha(blocked?0f:1f);
+                button.setClickable(!blocked);
+                button.setFocusable(!blocked);
+                button.setImportantForAccessibility(blocked?
+                        View.IMPORTANT_FOR_ACCESSIBILITY_NO:View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+            };
             public void onViewAttachedToWindow(View v) {
                 if (v.getParent() instanceof View) {
                     parent=(View)v.getParent();
                     parent.addOnLayoutChangeListener(resize);
                 }
+                v.getViewTreeObserver().addOnGlobalLayoutListener(guard);
+                guard.onGlobalLayout();
                 v.post(()->anchor(v));
             }
             public void onViewDetachedFromWindow(View v){
+                if(v.getViewTreeObserver().isAlive()) v.getViewTreeObserver().removeOnGlobalLayoutListener(guard);
                 if(parent!=null) parent.removeOnLayoutChangeListener(resize);
                 parent=null;
             }

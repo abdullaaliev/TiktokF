@@ -9,7 +9,7 @@ from zipfile import ZipFile
 from build import (APK, BT, INPUTS, PUBLISHER, REPORT, RUNTIME, UNSIGNED,
                    check_tools, digest, plan, require, verify_signature)
 
-OUT = Path('out/TiktokF-v1.0.0-arm64.apk')
+OUT = Path('out/TiktokF-v1.0.1-arm64.apk')
 KEYS = Path('.signing')
 KEY = KEYS/'tiktokf.p12'
 PASSFILE = KEYS/'password'

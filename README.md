@@ -90,7 +90,7 @@ python3 build.py
 python3 release.py
 ```
 
-Результат — `out/TiktokF-v1.0.0-arm64.apk` и отчёт `out/verification.json`. Для следующих обновлений сохраните каталог `.signing/` в защищённом месте. В нём находятся личный ключ и пароль. Для установки APK они не нужны.
+Результат — `out/TiktokF-v1.0.1-arm64.apk` и отчёт `out/verification.json`. Для следующих обновлений сохраните каталог `.signing/` в защищённом месте. В нём находятся личный ключ и пароль. Для установки APK они не нужны.
 
 [Проверки сборки](docs/verification.md)　·　[Настройки](profile.json)　·　[Код панели](ui/DownloadPanel.java)
 
