@@ -1,6 +1,11 @@
 """Generate offline repair data for one local APK. Never commit generated assets."""
 import hashlib
 import gzip
+import struct
+from zipfile import ZipFile
+from contextlib import ExitStack, closing
+from mmap import mmap, ACCESS_READ
+from bisect import bisect_right
 from pathlib import Path
 import re
 import sys
@@ -38,27 +43,47 @@ def generate(apk, output):
 
 
 def delta(previous, apk, output):
+    """Reuse spans common to all supported APKs, allowing file offsets to move."""
     constants = Path(__file__).with_name('Delta.java').read_text(encoding='utf-8')
-    expected = re.search(r'String OLD_HASH = "([0-9a-f]{64})"', constants).group(1)
-    size = int(re.search(r'long OLD_SIZE = ([0-9]+)L', constants).group(1))
-    digest = hashlib.sha256()
+    origins = set(re.findall(r'new Base\("[0-9.]+",\s*(\d+)L,\s*"([0-9a-f]{64})"\)', constants))
     patch = output/'delta.bin'
-    with previous.open('rb') as old, apk.open('rb') as new, gzip.GzipFile(
-            filename=patch, mode='wb', mtime=0) as out:
-        out.write(b'TFD1')
-        while data := new.read(4096):
-            source = old.read(4096)
-            digest.update(source)
-            out.write(b'\x00' if data == source else b'\x01'+data)
-        while tail := old.read(4096):
-            digest.update(tail)
-    if previous.stat().st_size != size or digest.hexdigest() != expected:
-        patch.unlink()
-        raise ValueError('Unexpected source APK for delta')
-    print('Delta size in bytes', patch.stat().st_size)
+    with ExitStack() as stack:
+        def read(path):
+            src = stack.enter_context(path.open('rb'))
+            return stack.enter_context(closing(mmap(src.fileno(), 0, access=ACCESS_READ)))
+        sources = [read(path) for path in previous]
+        target = read(apk)
+        if not origins or origins != {(str(len(buf)), hashlib.sha256(buf).hexdigest()) for buf in sources}:
+            raise ValueError('Provide the exact signed base APKs listed in Delta.java')
+        with ZipFile(previous[0]) as old, ZipFile(apk) as new:
+            offsets = [(info.header_offset, old.getinfo(info.filename).header_offset-info.header_offset)
+                       for info in new.infolist() if info.filename in old.NameToInfo]
+            offsets += [(new.start_dir, old.start_dir-new.start_dir)]
+            offsets.sort()
+        indices = [offset for offset, _ in offsets]
+        # Offsets only suggest matches. Compare raw bytes with every base, including ZIP headers.
+        runs = []
+        for pos in range(0, len(target), 4096):
+            buf = target[pos:pos+4096]
+            i = bisect_right(indices, pos)-1
+            base = pos + (offsets[i][1] if i>=0 else 0)
+            if base<0 or any(data[base:base+len(buf)]!=buf for data in sources):
+                base = -1
+            if runs and ((base==-1 and runs[-1][0]==-1) or
+                         (runs[-1][0]>=0 and base==runs[-1][0]+runs[-1][2])):
+                runs[-1][2] += len(buf)
+            else:
+                runs.append([base,pos,len(buf)])
+        with gzip.GzipFile(filename=patch, mode='wb', mtime=0) as out:
+            out.write(b'TFD2')
+            for offset,position,length in runs:
+                out.write(struct.pack('>ii',offset,length))
+                if offset == -1:
+                    out.write(target[position:position+length])
+        print('Delta bytes', patch.stat().st_size, 'spans', len(runs))
 
 
 if __name__ == '__main__':
     generate(Path(sys.argv[1]), Path(sys.argv[2]))
-    if len(sys.argv) == 4:
-        delta(Path(sys.argv[3]), Path(sys.argv[1]), Path(sys.argv[2]))
+    if len(sys.argv)>3:
+        delta([Path(x) for x in sys.argv[3:]], Path(sys.argv[1]), Path(sys.argv[2]))

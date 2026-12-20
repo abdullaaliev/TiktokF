@@ -9,6 +9,8 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.preference.Preference;
+import android.preference.PreferenceGroup;
 import android.text.format.Formatter;
 import android.view.View;
 import android.widget.Toast;
@@ -29,6 +31,19 @@ public final class TiktokFBridge {
 
     private static void hint(Context context,String message) {
         Toast.makeText(context,message,Toast.LENGTH_SHORT).show();
+    }
+
+    public static void onHome(Context context) {
+        app.morphe.extension.tiktok.navigation.HomeTabSettingsShortcut.install(context);
+        if (context instanceof Activity) Updates.onHome((Activity) context);
+    }
+
+    @SuppressWarnings("deprecation")
+    public static boolean addHeader(PreferenceGroup root, Preference header) {
+        boolean added = root.addPreference(header);
+        if (added && "hushfeed_settings_header".equals(header.getKey()))
+            root.addPreference(new UpdateRow(root.getContext()));
+        return added;
     }
 
     public static void style(View button) {

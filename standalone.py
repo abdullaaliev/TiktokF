@@ -3,8 +3,9 @@ from struct import pack, pack_into, unpack_from
 
 ORIGINAL = 'com.zhiliaoapp.musically'
 APP_ID = 'dev.tiktokf.android.fold'
+SETTINGS_PROVIDER = APP_ID+'.settings1233'
 EXTERNAL_IDS = {
-    'com.ss.android.common.multiprocess.SHARE_PROVIDER_AUTHORITY1233': APP_ID+'.settings1233',
+    'com.ss.android.common.multiprocess.SHARE_PROVIDER_AUTHORITY1233': SETTINGS_PROVIDER,
     'com.facebook.app.FacebookContentProvider597615686992125': APP_ID+'.facebookcontent',
 }
 

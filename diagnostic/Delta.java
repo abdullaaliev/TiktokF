@@ -5,46 +5,69 @@ import java.io.*;
 import java.security.*;
 import java.util.zip.GZIPInputStream;
 
-/** Rebuild a byte-identical signed APK from the previous APK and changed blocks.
- *  No executable code is loaded from either file. Both versions are pinned. */
+/** Copy verified bytes of an installed APK into a new, independently verified file. */
 final class Delta {
-    static final long OLD_SIZE = 400030797L;
-    static final String OLD_HASH = "219dca7c9e0a673e82dc4e9cbe97c934bb15044f909a861e15062e140010e98d";
-    static final int BLOCK = 4096;
+    private static final class Base {
+        final String version,hash;
+        final long size;
+        Base(String v,long s,String h){version=v;size=s;hash=h;}
+    }
+    private static final Base[] BASES={
+        new Base("1.1.0",400030797L,"219dca7c9e0a673e82dc4e9cbe97c934bb15044f909a861e15062e140010e98d"),
+        new Base("1.1.1",400030821L,"317045f3740c0c2620355d870c85a84c3cee9225cb710b884af61b58e59f805c")
+    };
+    static boolean supported(long size) {
+        for(Base base:BASES) if(base.size==size)return true;
+        return false;
+    }
     static final class WrongVersion extends IOException {}
 
-    static void apply(File installed, InputStream changes, File output, long size,
-                      String expected, Recovery.Progress progress)
+    static String apply(File installed, InputStream changes, File output, long size,
+                        String expected, Recovery.Progress progress)
             throws IOException, GeneralSecurityException {
-        if (installed.length()!=OLD_SIZE) throw new WrongVersion();
-        MessageDigest old=MessageDigest.getInstance("SHA-256");
-        MessageDigest next=MessageDigest.getInstance("SHA-256");
-        byte[] buffer=new byte[BLOCK];
+        if (!supported(installed.length())) throw new WrongVersion();
+        MessageDigest sha=MessageDigest.getInstance("SHA-256");
+        byte[] buffer=new byte[256*1024];
         int last=-1;
-        try (DataInputStream src=new DataInputStream(new BufferedInputStream(
-                     new FileInputStream(installed),256*1024));
+        String version=null;
+        try (RandomAccessFile src=new RandomAccessFile(installed,"r");
              DataInputStream delta=new DataInputStream(new BufferedInputStream(
-                     new GZIPInputStream(changes,64*1024),64*1024));
-             OutputStream out=new BufferedOutputStream(new FileOutputStream(output),256*1024)) {
-            if (delta.readInt()!=0x54464431) throw new IOException("Format");
-            for (long offset=0;offset<Math.max(OLD_SIZE,size);offset+=BLOCK) {
-                int n=(int)Math.max(0, Math.min(BLOCK, OLD_SIZE-offset));
-                int m=(int)Math.max(0, Math.min(BLOCK, size-offset));
-                src.readFully(buffer,0,n);
-                old.update(buffer,0,n);
-                if (m==0) continue;
-                int mode=delta.readUnsignedByte();
-                if (mode==1) delta.readFully(buffer,0,m);
-                else if (mode!=0 || n!=m) throw new IOException("Invalid block");
-                next.update(buffer,0,m);
-                out.write(buffer,0,m);
-                int percent=(int)(100*(offset+m)/size);
+                     new GZIPInputStream(changes,64*1024),64*1024))) {
+            if (delta.readInt()!=0x54464432) throw new IOException("Format");
+            long length=src.length(), count=0;
+            for (int n;(n=src.read(buffer))!=-1;) {
+                sha.update(buffer,0,n);
+                count+=n;
+                int percent=(int)(40*count/length);
                 if (percent!=last) {last=percent;progress.set(percent);}
             }
-            if (src.read()!=-1 || delta.read()!=-1) throw new IOException("Extra data");
+            String hash=Recovery.hex(sha.digest());
+            for (Base base:BASES)
+                if (base.size==count && base.hash.equals(hash)) version=base.version;
+            if (version==null) throw new WrongVersion();
+            count=0;
+            try (OutputStream out=new BufferedOutputStream(new FileOutputStream(output),buffer.length)) {
+                while (count<size) {
+                    int offset=delta.readInt(),remaining=delta.readInt();
+                    if (remaining<=0 || remaining>size-count || offset< -1 ||
+                            (offset>=0 && remaining>length-offset)) throw new IOException("Invalid span");
+                    if (offset>=0) src.seek(offset);
+                    while (remaining>0) {
+                        int n=Math.min(buffer.length,remaining);
+                        if (offset<0) delta.readFully(buffer,0,n);
+                        else src.readFully(buffer,0,n);
+                        sha.update(buffer,0,n);
+                        out.write(buffer,0,n);
+                        count+=n;remaining-=n;
+                        int percent=40+(int)(60*count/size);
+                        if (percent!=last) {last=percent;progress.set(percent);}
+                    }
+                }
+                if (delta.read()!=-1) throw new IOException("Extra data");
+            }
         }
-        if (!OLD_HASH.equals(Recovery.hex(old.digest()))) throw new WrongVersion();
-        if (output.length()!=size || !expected.equals(Recovery.hex(next.digest())))
+        if (output.length()!=size || !expected.equals(Recovery.hex(sha.digest())))
             throw new IOException("Unexpected output");
+        return version;
     }
 }

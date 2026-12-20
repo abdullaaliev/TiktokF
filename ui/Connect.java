@@ -30,8 +30,12 @@ public final class Connect {
 
     private record Link(String owner, String caller, String target, String bridgeMethod) {}
 
-    // Restrict the two shared helpers to the download button. Other buttons and
-    // the regular OriginalPhotos.start entry point must keep their own behavior.
+    private static final String PREFERENCES = "Landroid/preference/PreferenceGroup;";
+    private static final Link HEADER = new Link(BASE + "settings/preference/TikTokPreferenceFragment;",
+            "createMasterMenu(Landroid/content/Context;Landroid/preference/PreferenceScreen;)V",
+            PREFERENCES + "->addPreference(Landroid/preference/Preference;)Z", "addHeader");
+
+    // Restrict each link to a single method of the selected Metra extension.
     private static final List<Link> LINKS = List.of(
         new Link(DL + "OriginalPhotos;", "startFromButton(Ljava/lang/Object;Landroid/content/Context;ZZ)V",
             DL + "QualityChoice;->offer(Ljava/lang/Object;Landroid/content/Context;)Z", "offer"),
@@ -41,22 +45,31 @@ public final class Connect {
         new Link(DL + "VideoDownloads;", "$r8$lambda$2neVJiU4WPR3bD5VrkLx68z204s",
             DL + "SavedVideoArchive;->offer(" + DL + "MediaFileWriter$Saved;Ljava/lang/Runnable;Ljava/lang/Runnable;)V", "offer"),
         new Link(OVERLAY, "createDownloadButton(Landroid/app/Activity;)Landroid/view/View;",
-            OVERLAY + "->installDrag(Landroid/view/View;)V", "style")
+            OVERLAY + "->installDrag(Landroid/view/View;)V", "style"),
+        new Link(BASE + "MetraStartup;", "onActivity(Landroid/content/Context;)V",
+            BASE + "navigation/HomeTabSettingsShortcut;->install(Landroid/content/Context;)V", "onHome"),
+        HEADER
     );
 
     private static Method connect(Method method, Link link) {
         var body = method.getImplementation();
         if (body == null) throw new IllegalStateException("Нет тела метода " + method);
         var code = new ArrayList<Instruction>();
-        int hits = 0;
+        int hits = 0, matched = 0;
         for (var instruction : body.getInstructions()) {
-            if (instruction.getOpcode() == Opcode.INVOKE_STATIC
+            boolean header = link == HEADER;
+            if (instruction.getOpcode() == (header ? Opcode.INVOKE_VIRTUAL : Opcode.INVOKE_STATIC)
                     && instruction instanceof Instruction35c call
                     && call.getReference() instanceof MethodReference ref
                     && ref.toString().equals(link.target())) {
-                var bridge = new ImmutableMethodReference(BRIDGE, link.bridgeMethod(),
-                        ref.getParameterTypes(), ref.getReturnType());
-                code.add(new ImmutableInstruction35c(call.getOpcode(), call.getRegisterCount(),
+                matched++;
+                // Only the first addPreference installs SettingsHeader. Keep all other rows intact.
+                if (header && matched > 1) { code.add(instruction); continue; }
+                var args = new ArrayList<CharSequence>();
+                if (header) args.add(PREFERENCES);
+                args.addAll(ref.getParameterTypes());
+                var bridge = new ImmutableMethodReference(BRIDGE, link.bridgeMethod(), args, ref.getReturnType());
+                code.add(new ImmutableInstruction35c(Opcode.INVOKE_STATIC, call.getRegisterCount(),
                         call.getRegisterC(), call.getRegisterD(), call.getRegisterE(),
                         call.getRegisterF(), call.getRegisterG(), bridge));
                 hits++;
@@ -64,7 +77,8 @@ public final class Connect {
                 code.add(instruction);
             }
         }
-        if (hits != 1) throw new IllegalStateException("Ожидался один вызов " + link.target() + ", найдено " + hits);
+        if (hits != 1 || (link == HEADER && matched != 7))
+            throw new IllegalStateException("Неожиданные вызовы " + link.target() + " (" + matched + ")");
         var updated = new ImmutableMethodImplementation(body.getRegisterCount(), code,
                 body.getTryBlocks(), body.getDebugItems());
         return new ImmutableMethod(method.getDefiningClass(), method.getName(), method.getParameters(),

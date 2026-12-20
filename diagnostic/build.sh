@@ -10,9 +10,9 @@ src=diagnostic
 mkdir -p work out
 tmp=$(mktemp -d "$PWD/work/check.XXXXXX")
 mkdir -p "$tmp/classes" "$tmp/dex"
-set -- out/TiktokF-v1.1.1-arm64.apk "$tmp/assets"
-if test -f out/TiktokF-v1.1.0-arm64.apk; then
-    set -- "$@" out/TiktokF-v1.1.0-arm64.apk
+set -- out/TiktokF-v1.2.0-arm64.apk "$tmp/assets"
+if test -f out/TiktokF-v1.1.0-arm64.apk && test -f out/TiktokF-v1.1.1-arm64.apk; then
+    set -- "$@" out/TiktokF-v1.1.0-arm64.apk out/TiktokF-v1.1.1-arm64.apk
 fi
 python3 "$src/blocks.py" "$@"
 "$tools/aapt2" compile --dir "$src/res" -o "$tmp/res.zip"
@@ -28,7 +28,7 @@ grep -q -F "Signer #1 certificate SHA-256 digest: $(cat .signing/cert.sha256)" "
 test "$(grep -c '^uses-permission:' "$tmp/permissions.txt")" -eq 1
 grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' "$tmp/permissions.txt"
 cat "$tmp/permissions.txt"
-cp "$tmp/check.apk" out/TiktokF-Check-1.2.apk
+cp "$tmp/check.apk" out/TiktokF-Check-1.3.apk
 cd out
-shasum -a 256 TiktokF-Check-1.2.apk > TiktokF-Check-1.2.apk.sha256
-cat TiktokF-Check-1.2.apk.sha256
+shasum -a 256 TiktokF-Check-1.3.apk > TiktokF-Check-1.3.apk.sha256
+cat TiktokF-Check-1.3.apk.sha256

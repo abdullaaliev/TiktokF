@@ -6,7 +6,12 @@ import subprocess as sp
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 from icon import compile_icon
-from standalone import resource_namespace, standalone
+from standalone import SETTINGS_PROVIDER, resource_namespace, standalone
+
+# These precompiled ART hints refer to the unmodified DEX checksums and method tables.
+# The device can compile the final APK using its own runtime profile.
+OLD_PROFILES = ('assets/art-profile/baseline.prof','assets/dexopt/baseline.prof',
+                'assets/dexopt/baseline.profm')
 
 
 def integrate(root: Path, apk: Path, sdk: Path, tools: Path, java: Path, cli: Path):
@@ -21,10 +26,11 @@ def integrate(root: Path, apk: Path, sdk: Path, tools: Path, java: Path, cli: Pa
         for directory in (host, api, app):
             directory.mkdir()
         compiler = [javac, '-encoding', 'UTF-8', '-proc:none']
-        sp.run([*compiler, '-cp', cli, '-d', host, source/'Connect.java'], check=True)
+        sp.run([*compiler, '-cp', cli, '-d', host, source/'Connect.java',source/'LocalSettings.java'], check=True)
         sp.run([*compiler, '--release','8','-cp',android,'-d',api,*sorted((source/'api').glob('*.java'))],check=True)
         sp.run([*compiler, '--release','8','-cp',os.pathsep.join(map(str,[android,api])),
-                '-d',app,source/'DownloadPanel.java',source/'TiktokFBridge.java'],check=True)
+                '-d',app,source/'DownloadPanel.java',source/'TiktokFBridge.java',
+                source/'Updates.java',source/'UpdateRow.java',source/'ReleaseInfo.java'],check=True)
         sp.run([java,'-cp',tools/'lib/d8.jar','com.android.tools.r8.D8','--min-api','23',
                 '--lib',android,'--classpath',api,'--output',tmp/'ui.zip',
                 *sorted(app.rglob('*.class'))],check=True)
@@ -34,13 +40,17 @@ def integrate(root: Path, apk: Path, sdk: Path, tools: Path, java: Path, cli: Pa
             if 'classes67.dex' in z.namelist():
                 raise RuntimeError('Unexpected DEX layout. Check the pinned version and patch list.')
             (tmp/'metra.dex').write_bytes(z.read('classes66.dex'))
+            (tmp/'providers.dex').write_bytes(z.read('classes5.dex'))
             (tmp/'AndroidManifest.xml').write_bytes(standalone(z.read('AndroidManifest.xml')))
             (tmp/'resources.arsc').write_bytes(resource_namespace(z.read('resources.arsc')))
         sp.run([java,'-cp',os.pathsep.join(map(str,[cli, host])),'Connect',
                 tmp/'metra.dex',tmp/'classes66.dex'],check=True)
+        sp.run([java,'-cp',os.pathsep.join(map(str,[cli,host])),'LocalSettings',
+                tmp/'providers.dex',tmp/'classes5.dex',SETTINGS_PROVIDER],check=True)
         archive=tmp/'merged.apk'
         shutil.copyfile(apk,archive)
-        changed = ['classes66.dex','classes67.dex','AndroidManifest.xml',
+        sp.run(['zip','-dq',archive,*OLD_PROFILES],cwd=tmp,check=True)
+        changed = ['classes5.dex','classes66.dex','classes67.dex','AndroidManifest.xml',
                    *compile_icon(root,tmp,sdk,tools)]
         sp.run(['zip','-q',archive,*changed],cwd=tmp,check=True)
         sp.run(['zip','-0q',archive,'resources.arsc'],cwd=tmp,check=True)
@@ -50,9 +60,13 @@ def integrate(root: Path, apk: Path, sdk: Path, tools: Path, java: Path, cli: Pa
         with ZipFile(apk) as old, ZipFile(aligned) as new:
             if new.getinfo('resources.arsc').compress_type != 0:
                 raise RuntimeError('The resource table must be uncompressed')
-            if len(new.infolist()) != len(old.infolist())+1:
+            if len(new.infolist()) != len(old.infolist())+1-len(OLD_PROFILES):
                 raise RuntimeError('Unexpected entries in final APK')
             for info in old.infolist():
+                if info.filename in OLD_PROFILES:
+                    if info.filename in new.NameToInfo:
+                        raise RuntimeError('Stale ART profile')
+                    continue
                 if info.filename not in changed and new.getinfo(info.filename).CRC!=info.CRC:
                     raise RuntimeError('Unexpected change in '+info.filename)
             for name in changed:

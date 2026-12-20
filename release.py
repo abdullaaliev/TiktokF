@@ -6,11 +6,11 @@ import secrets
 from pathlib import Path
 import subprocess as sp
 from zipfile import ZipFile
-from standalone import APP_ID, ORIGINAL, resource_namespace
+from standalone import APP_ID, ORIGINAL, SETTINGS_PROVIDER, resource_namespace
 from build import (APK, BT, INPUTS, PUBLISHER, REPORT, RUNTIME, UNSIGNED,
                    check_tools, digest, plan, require, verify_signature)
 
-OUT = Path('out/TiktokF-v1.1.1-arm64.apk')
+OUT = Path('out/TiktokF-v1.2.0-arm64.apk')
 KEYS = Path('.signing')
 KEY = KEYS/'tiktokf.p12'
 PASSFILE = KEYS/'password'
@@ -58,16 +58,24 @@ def validate(apk,overrides):
     ids = [name for group in re.findall(r'android:authorities\(0x[0-9a-f]+\)="([^"]+)"',app)
            for name in group.split(';')]
     require(len(ids)==len(set(ids))==22 and all(i.startswith(APP_ID+'.') for i in ids),'Provider namespace')
+    require(SETTINGS_PROVIDER in ids, 'Missing settings provider')
     require(ORIGINAL+'.openauthorize.AwemeAuthorizedActivity' in app, 'Original activity class')
     receiver = manifest.split('"app.morphe.extension.tiktok.inbox.AutoStreakReceiver"',1)[1].split('E: intent-filter',1)[0]
     for attr in ['enabled','exported']:
         require(re.search(r'android:'+attr+r'\(0x[0-9a-f]+\)=false',receiver),attr)
     with ZipFile(apk) as archive:
+        from panel import OLD_PROFILES
+        require(not set(OLD_PROFILES).intersection(archive.namelist()),'Stale baseline profile')
         require(archive.testzip() is None,'Corrupted APK')
         require(archive.getinfo('resources.arsc').compress_type == 0,'Compressed resource table')
         table = archive.read('resources.arsc')
         restored = resource_namespace(table, APP_ID, ORIGINAL)
         require(resource_namespace(restored) == table, 'Unexpected resource namespace')
+        settings = archive.read('classes5.dex')
+        prefix = SETTINGS_PROVIDER.removesuffix('1233').encode('ascii')
+        require(prefix+b'${APP_ID}\0' in settings and prefix+b'\0' in settings, 'Wrong settings authority')
+        require(b'com.ss.android.common.multiprocess.SHARE_PROVIDER_AUTHORITY' not in settings,
+                'Shared settings still address the store application')
         require(json.loads(archive.read('assets/hushfeed-defaults-v1.json')) == overrides,'Unexpected defaults')
         require(all(not name.startswith('lib/') or name.startswith('lib/arm64-v8a/') for name in archive.namelist()),'ABI')
         # TikTok already packages two Google libraries' certificate stores.
@@ -88,6 +96,8 @@ def main():
     for name,value in INPUTS.items():
         require(digest(name)==value,name)
     profile,_,overrides = plan()
+    version = re.search(r'String VERSION = "([0-9.]+)"', Path('ui/ReleaseInfo.java').read_text()).group(1)
+    require(OUT.name == f'TiktokF-v{version}-arm64.apk', 'Update checker version differs from output')
     report = json.loads(REPORT.read_text())
     require(report['packageName']=='com.zhiliaoapp.musically' and report['packageVersion']=='48.1.3','Wrong base')
     require(Path(report['outputPath']).resolve()==UNSIGNED.resolve(), 'Report mismatch')
@@ -102,7 +112,7 @@ def main():
     cert = verify_signature(temp,'checks/signed.txt')
     require(cert == SIGNER.read_text().strip() and cert!=PUBLISHER,'Wrong signer')
     new_perms = validate(temp,overrides)
-    details = {'file':OUT.name,'package':APP_ID,'bytes':temp.stat().st_size,'sha256':digest(temp),
+    details = {'file':OUT.name,'package':APP_ID,'version':version,'bytes':temp.stat().st_size,'sha256':digest(temp),
                'signer_sha256':cert,'original_signer_sha256':PUBLISHER,
                'base_sha256':INPUTS[APK],'patches':report['appliedPatches'],'defaults_changed':overrides,
                'new_permissions':new_perms,'alignment_16kb':True,'messages_on_install':False}
