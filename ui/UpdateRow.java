@@ -143,14 +143,14 @@ final class UpdateRow extends Preference {
             daily.setOnCheckedChangeListener(null);
             daily.setChecked(auto);
             daily.setOnCheckedChangeListener((v,checked)->Updates.enable(c,checked));
-            hint.setText(auto?"Раз в сутки при открытии. Установку подтверждаете вы.":"Проверять только по кнопке");
+            hint.setText(auto?"Раз в сутки на главном экране или в настройках. Установку подтверждаете вы.":"Проверять только по кнопке");
         }
     }
 
     /** Never cover the login activity. Show the link only inside a focused home window. */
-    static boolean notice(Activity activity,String version,Runnable action) {
+    static View notice(Activity activity,String version,Runnable action) {
         View root=activity.findViewById(android.R.id.content);
-        if (!(root instanceof FrameLayout)) return false;
+        if (!(root instanceof FrameLayout)) return null;
         FrameLayout host=(FrameLayout)root;
         LinearLayout line=new LinearLayout(activity);
         line.setGravity(Gravity.CENTER_VERTICAL);line.setOrientation(LinearLayout.HORIZONTAL);
@@ -166,11 +166,11 @@ final class UpdateRow extends Preference {
         LinearLayout.LayoutParams end=new LinearLayout.LayoutParams(dp(activity,48),WRAP);
         end.setMarginStart(dp(activity,6));line.addView(close,end);
         int width=Math.min(dp(activity,448),host.getWidth()-dp(activity,32));
-        if (width<dp(activity,170)) return false;
+        if (width<dp(activity,170)) return null;
         FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(width,WRAP,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
         p.bottomMargin=dp(activity,98);
         host.addView(line,p);
         line.postDelayed(()->{if (line.getParent()==host) host.removeView(line);},12000);
-        return true;
+        return line;
     }
 }

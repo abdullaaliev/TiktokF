@@ -4,6 +4,9 @@ package app.morphe.extension.tiktok.download;
 import android.content.Context;
 import android.net.Uri;
 import java.util.List;
+class MediaCache {
+    static native void reconcileAsync(Context context);
+}
 class QualityChoice {
     static class Option { Object pick; String label; }
     static native List<Option> options(Object video, Context context);

@@ -50,8 +50,8 @@ def resource_names(data):
     return packages, libraries
 
 
-def with_settings_screen(data):
-    """Insert one activity before the application end tag, keeping all existing AXML nodes intact."""
+def with_settings_screen(data, launcher_resource=None):
+    """Insert an internal screen and optionally a static shortcut on the launcher alias."""
     kind, hdr, total, pool, ph, size, count, styles, flags, start, style_pos = unpack_from('<HHIHHIIIIII', data)
     if (kind,hdr,total,pool,ph,styles,flags,start,style_pos) != (3,8,len(data),1,28,0,0,28+4*count,0):
         raise ValueError('Expected an unstyled UTF-16 Android XML string pool')
@@ -75,15 +75,13 @@ def with_settings_screen(data):
             strings.extend(pack('<H',len(encoded)//2)+encoded+b'\0\0')
         return added[text]
 
-    def settings_screen():
-        # A non-exported, explicit shortcut destination. It owns no URI
-        # handlers and cannot receive TikTok's sign-in callbacks.
+    def make_element(name, attributes):
         mapped = unpack_from('<HHI', nodes)
         if mapped[0:2] != (0x0180, 8) or mapped[2] > len(nodes) or mapped[2] < 52:
             raise ValueError('Missing Android resource map')
         indices = {read(i): i for i in range(count)}
         android = indices['http://schemas.android.com/apk/res/android']
-        activity = indices['activity']
+        element_idx = indices[name]
         none = 0xffffffff
         def attr(key, resource, typ, value):
             idx = indices[key]
@@ -91,14 +89,14 @@ def with_settings_screen(data):
                 raise ValueError('Unexpected Android attribute')
             raw = value if typ == 3 else none
             return pack('<IIIHBBI', android, idx, raw, 8, 0, typ, value)
-        attributes = (
-            attr('name', 0x01010003, 3, add(VERSION_ACTIVITY)) +
-            attr('exported', 0x01010010, 0x12, 0)
-        )
-        return (pack('<HHIIIIIHHHHHH',0x102,16,36+len(attributes),0,none,none,activity,20,20,2,0,0,0)
-                + attributes + pack('<HHIIIII',0x103,16,24,0,none,none,activity))
+        body = b''.join(attr(*args) for args in attributes)
+        return (pack('<HHIIIIIHHHHHH',0x102,16,36+len(body),0,none,none,element_idx,
+                     20,20,len(attributes),0,0,0)
+                + body + pack('<HHIIIII',0x103,16,24,0,none,none,element_idx))
 
     insert_at = None
+    launcher_at = None
+    launcher = False
     stack = []
     package = None
     if VERSION_ACTIVITY.encode("utf-16le") in strings:
@@ -113,13 +111,16 @@ def with_settings_screen(data):
             ei, first, stride, attrs = unpack_from('<IHHH',nodes,ext+4)
             element = read(ei)
             stack.append(element)
-            if stack == ['manifest']:
+            if stack in (['manifest'], ['manifest','application','activity-alias','intent-filter','category']):
                 if stride < 20 or ext+first+attrs*stride > pos+length:
                     raise ValueError('Invalid manifest attributes')
                 for i in range(attrs):
                     p = ext+first+i*stride
                     key, raw, value_type, value = unpack_from('<II3xBI',nodes,p+4)
-                    if read(key) == 'package':
+                    if (element == 'category' and read(key) == 'name' and value_type == 3
+                            and read(value) == 'android.intent.category.LAUNCHER'):
+                        launcher = True
+                    if element == 'manifest' and read(key) == 'package':
                         if package is not None or value_type != 3:
                             raise ValueError('Invalid package name')
                         package = read(value)
@@ -132,6 +133,10 @@ def with_settings_screen(data):
                 if insert_at is not None:
                     raise ValueError('Duplicate application')
                 insert_at = pos
+            if stack == ['manifest','application','activity-alias'] and launcher:
+                if launcher_at is not None:
+                    raise ValueError('Duplicate launcher alias')
+                launcher_at, launcher = pos, False
             stack.pop()
         pos += length
 
@@ -139,7 +144,19 @@ def with_settings_screen(data):
         raise ValueError('Expected the original global Android manifest')
     if insert_at is None:
         raise ValueError('Missing application')
-    nodes[insert_at:insert_at] = settings_screen()
+    # No URI handlers. Keep the destination private and separate from the feed
+    # task so Android's static shortcut flags cannot clear a form or draft.
+    attrs = [('name',0x01010003,3,add(VERSION_ACTIVITY)), ('exported',0x01010010,0x12,0)]
+    if launcher_resource is not None:
+        if launcher_at is None or 'android.app.shortcuts'.encode('utf-16le') in strings:
+            raise ValueError('Expected a single launcher alias without shortcuts')
+        attrs.extend([('taskAffinity',0x01010012,3,add('')),
+                      ('excludeFromRecents',0x01010017,0x12,0xffffffff)])
+    nodes[insert_at:insert_at] = make_element('activity', attrs)
+    if launcher_resource is not None:
+        nodes[launcher_at:launcher_at] = make_element('meta-data', [
+            ('name',0x01010003,3,add('android.app.shortcuts')),
+            ('resource',0x01010025,1,launcher_resource)])
     strings.extend(bytes(-len(strings)%4))
     start = ph+4*len(offsets)
     size = start+len(strings)

@@ -8,10 +8,11 @@ import subprocess as sp
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 from manifest import ORIGINAL, SETTINGS_PROVIDER, VERSION_ACTIVITY, resource_names
+from shortcut import LABEL, SHORTCUT, XML
 from build import (APK, BT, CLI, INPUTS, JAVA, PUBLISHER, REPORT, RUNTIME, UNSIGNED,
                    check_tools, digest, plan, require, verify_signature)
 
-OUT = Path('out/TiktokF-v1.3.0-arm64.apk')
+OUT = Path('out/TiktokF-v1.3.1-arm64.apk')
 KEYS = Path('.signing')
 KEY = KEYS/'tiktokf.p12'
 PASSFILE = KEYS/'password'
@@ -76,6 +77,20 @@ def validate(apk,overrides):
     screen = app.split('"' + VERSION_ACTIVITY + '" (Raw: ',1)
     require(len(screen)==2 and re.search(r'android:exported\(0x[0-9a-f]+\)=false',
             screen[1].split('E: ',1)[0]),'Version shortcut must stay private')
+    private = screen[1].split('E: ',1)[0]
+    require('android:taskAffinity(0x01010012)=""' in private and
+            'android:excludeFromRecents(0x01010017)=true' in private, 'Settings must use a separate task')
+    alias = app.split('E: activity-alias (')
+    launchers = [a for a in alias[1:] if 'android.intent.category.LAUNCHER' in a.split('\n            E: ',1)[0]]
+    require(len(launchers)==1 and 'android.app.shortcuts' in launchers[0].split('\n            E: ',1)[0]
+            and f'android:resource(0x01010025)=@0x{SHORTCUT:x}' in launchers[0].split('\n            E: ',1)[0],
+            'Missing static launcher entry')
+    shortcut = aapt('xmltree',apk,'--file',XML)
+    require(shortcut.count('E: intent (') == 1 and 'tiktokf.preferences' in shortcut
+            and f'android:shortcutShortLabel(0x01010529)=@0x{LABEL:x}' in shortcut
+            and f'android:targetClass(0x0101002f)="{VERSION_ACTIVITY}"' in shortcut
+            and f'android:targetPackage(0x01010021)="{ORIGINAL}"' in shortcut,
+            'Wrong shortcut destination')
     receiver = manifest.split('"app.morphe.extension.tiktok.inbox.AutoStreakReceiver"',1)[1].split('E: intent-filter',1)[0]
     for attr in ['enabled','exported']:
         require(re.search(r'android:'+attr+r'\(0x[0-9a-f]+\)=false',receiver),attr)

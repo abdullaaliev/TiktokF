@@ -12,7 +12,7 @@ def compile_icon(root: Path, tmp: Path, sdk: Path, tools: Path) -> list[str]:
     sp.run([aapt, 'compile', '--dir', source / 'res', '-o', compiled], check=True)
     sp.run([aapt, 'link', '--manifest', source / 'AndroidManifest.xml',
             '-I', sdk / 'platforms/android-36/android.jar', '--min-sdk-version', '23',
-            '-o', linked, compiled], check=True)
+            '--stable-ids', source / 'stable-ids.txt', '-o', linked, compiled], check=True)
 
     # Keep the original adaptive wrapper and resource IDs. Both vectors are
     # self-contained, so no reference to the temporary resource table survives.
@@ -24,6 +24,7 @@ def compile_icon(root: Path, tmp: Path, sdk: Path, tools: Path) -> list[str]:
         'res/an/b.png': 'res/mipmap-xhdpi-v4/fold.png',
         'res/ao/b.png': 'res/mipmap-xxhdpi-v4/fold.png',
         'res/aq/a.png': 'res/mipmap-xxxhdpi-v4/fold.png',
+        'res/xml/tiktokf_preferences.xml': 'res/xml/tiktokf_preferences.xml',
     }
     with ZipFile(linked) as archive:
         for name, resource in replacements.items():

@@ -46,6 +46,8 @@ public final class Connect {
             DL + "SavedVideoArchive;->offer(" + DL + "MediaFileWriter$Saved;Ljava/lang/Runnable;Ljava/lang/Runnable;)V", "offer"),
         new Link(OVERLAY, "createDownloadButton(Landroid/app/Activity;)Landroid/view/View;",
             OVERLAY + "->installDrag(Landroid/view/View;)V", "style"),
+        new Link(BASE + "MetraStartup;", "onContextReady(Landroid/content/Context;)V",
+            DL + "MediaCache;->reconcileAsync(Landroid/content/Context;)V", "onContextReady"),
         new Link(BASE + "MetraStartup;", "onActivity(Landroid/content/Context;)V",
             BASE + "navigation/HomeTabSettingsShortcut;->install(Landroid/content/Context;)V", "onHome"),
         HEADER

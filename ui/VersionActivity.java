@@ -2,6 +2,9 @@
 package app.morphe.extension.tiktok.download;
 
 import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.AlertDialog;
+import android.app.ApplicationExitInfo;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -29,7 +32,11 @@ public final class VersionActivity extends Activity {
     private static final int MATCH=-1, WRAP=-2;
     private int main, hint, accent;
     private boolean dark;
-    private TextView report;
+    private TextView report,modeTitle,modeNote;
+    private Button toggle,undo;
+    private AlertDialog prompt;
+    private PauseMode mode=PauseMode.UNAVAILABLE;
+    private boolean inspecting;
     private final String appVersion="TiktokF "+ReleaseInfo.VERSION;
 
     private int dp(int n) {return Math.round(getResources().getDisplayMetrics().density*n);}
@@ -101,9 +108,19 @@ public final class VersionActivity extends Activity {
         root.addView(new UpdateRow.Panel(this,dark),row());
         LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(22),0,dp(22),0);root.addView(content,row());
-        action(content,"Открыть настройки Metra",v->openMetra());
-        line(content,"Вместо оригинального TikTok",19,main,24,true);
-        line(content,"У этой сборки тот же пакет, что у TikTok, и своя подпись. Если при входе появляется «Слишком много попыток», сделайте паузу.",15,hint,6,false);
+        line(content,"Если экран зависает",20,main,14,true);
+        modeTitle=line(content,"",15,accent,7,false);
+        modeTitle.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        modeNote=line(content,"",15,hint,6,false);
+        toggle=action(content,"",v->askMode());
+        undo=action(content,"Отменить изменение",v->{
+            if (!ExtensionMode.save(this,mode,true)) failedMode();
+            refreshMode();
+        });
+        refreshMode();
+        line(content,"Если TikTok пишет «Слишком много попыток», не запрашивайте коды подряд. Пауза дополнений не снимает ограничение на вход.",14,hint,12,false);
+        line(content,"Проверка TiktokF",19,main,22,true);
+        line(content,"Вместо оригинального TikTok",14,hint,4,false);
         Button inspect=action(content,"Проверить на устройстве",null);
         report=line(content,"",15,accent,12,false);
         report.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -111,14 +128,95 @@ public final class VersionActivity extends Activity {
         Button copy=action(content,"Скопировать результат",v->copy());
         copy.setVisibility(View.GONE);
         inspect.setOnClickListener(v->{
-            report.setText(localReport());
-            report.setVisibility(View.VISIBLE);copy.setVisibility(View.VISIBLE);
-            inspect.setText("Проверить ещё раз");
-            copy.post(()->scroll.smoothScrollTo(0,space.getHeight()));
+            if (inspecting) return;
+            inspecting=true;
+            inspect.setEnabled(false);
+            inspect.setText("Проверяем…");
+            copy.setVisibility(View.GONE);
+            refreshMode();
+            String modeStatus=mode.status;
+            new Thread(()->{
+                String result=localReport(modeStatus);
+                runOnUiThread(()->{
+                    if(isFinishing() || isDestroyed()) return;
+                    inspecting=false;
+                    report.setText(result);
+                    report.setVisibility(View.VISIBLE);copy.setVisibility(View.VISIBLE);
+                    inspect.setEnabled(true);
+                    inspect.setText("Проверить ещё раз");
+                    copy.post(()->scroll.smoothScrollTo(0,Math.max(0,
+                            root.getTop()+content.getTop()+report.getTop()-dp(20))));
+                });
+            },"TiktokF device check").start();
         });
-        line(content,"Проверка показывает состояние Android и локальных настроек. Она не отправляет запрос входа и не определяет, разрешит ли TikTok авторизацию.",13,hint,10,false);
+        line(content,"Только данные устройства и сведения Android о сбоях за сутки. Пароли, коды и переписка в отчёт не попадают.",13,hint,10,false);
+        action(content,"Открыть настройки Metra",v->openMetra());
         setContentView(scroll);
-        Updates.check(this,false);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        refreshMode();
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused && mode==PauseMode.ACTIVE && !isFinishing() && !isDestroyed())
+            Updates.check(this,false);
+    }
+
+    @Override protected void onDestroy() {
+        if (prompt!=null) prompt.dismiss();
+        super.onDestroy();
+    }
+
+    private void refreshMode(){
+        mode=ExtensionMode.read(this);
+        modeTitle.setText("Metra  ·  "+mode.status);
+        String text;
+        if (mode==PauseMode.RECOVERY)
+            text="Metra включила защитный режим. Состояние можно посмотреть в настройках Metra.";
+        else if (mode==PauseMode.UNAVAILABLE)
+            text="Откройте настройки Metra и проверьте состояние дополнений.";
+        else if (mode==PauseMode.LOCKED)
+            text="Пока действует ограничение времени, приостановить дополнения здесь нельзя.";
+        else if (mode.pending())
+            text="Чтобы изменение вступило в силу, перезапустите TiktokF. Можно отменить изменение.";
+        else if (mode==PauseMode.PAUSED)
+            text="Настройки сохранены. Вернуть функции ленты можно после проверки экрана.";
+        else
+            text="При белом экране можно перезапустить TiktokF с паузой функций Metra. Ваши настройки сохранятся.";
+        modeNote.setText(text);
+        toggle.setText(mode.button);
+        toggle.setVisibility(mode.button==null ? View.GONE : View.VISIBLE);
+        undo.setVisibility(mode.pending() ? View.VISIBLE : View.GONE);
+    }
+
+    private void askMode() {
+        if (prompt!=null && prompt.isShowing()) return;
+        final PauseMode requested=mode;
+        if (!requested.accepts(ExtensionMode.read(this))) {refreshMode();return;}
+        String message=requested.targetPaused()
+                ? "После перезапуска часть функций, в том числе автолистание и огоньки, будет на паузе. Вернуть их можно здесь же."
+                : "После перезапуска Metra применит ваши сохранённые настройки.";
+        prompt=new AlertDialog.Builder(this)
+            .setTitle(requested.targetPaused()?"Приостановить дополнения?":"Вернуть дополнения?")
+            .setMessage(message+"\n\nСначала сохраните черновики и завершите загрузки. Открытые окна закроются.")
+            .setNegativeButton("Отмена",null)
+            .setPositiveButton("Перезапустить",(dialog,which)->{
+                if (!ExtensionMode.save(this,requested,false)) {
+                    failedMode();refreshMode();return;
+                }
+                try {ExtensionMode.restart(this);}
+                catch (RuntimeException | LinkageError unavailable) {
+                    refreshMode();
+                    Toast.makeText(this,"Перезапустите TiktokF вручную",Toast.LENGTH_LONG).show();
+                }
+            }).show();
+    }
+
+    private void failedMode(){
+        Toast.makeText(this,"Режим не изменён. Проверьте настройки Metra.",Toast.LENGTH_LONG).show();
     }
 
     private void openMetra() {
@@ -131,7 +229,7 @@ public final class VersionActivity extends Activity {
         }
     }
 
-    private String localReport() {
+    private String localReport(String modeStatus) {
         String network="нет данных",provider="нет данных";
         try {
             ConnectivityManager cm=(ConnectivityManager)getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -146,8 +244,40 @@ public final class VersionActivity extends Activity {
             provider=settings!=null && settings.enabled && getPackageName().equals(settings.packageName)
                 ?"доступны":"не найдены";
         } catch (RuntimeException ignored) {}
+        String exit="требуется Android 11 или новее";
+        if (Build.VERSION.SDK_INT>=30) {
+            try {exit=Exits.latest(this);}
+            catch (RuntimeException | android.content.pm.PackageManager.NameNotFoundException failure) {
+                exit="данные недоступны";
+            }
+        }
         return appVersion+"  ·  Android "+Build.VERSION.RELEASE+" (API "+Build.VERSION.SDK_INT+")\nПакет  ·  "+getPackageName()+"\nСеть  ·  "+network+
-                "\nНастройки TiktokF  ·  "+provider+"\nПодмена SIM и региона  ·  отключена";
+                "\nНастройки TiktokF  ·  "+provider+"\nПодмена SIM и региона  ·  отключена"+
+                "\nMetra  ·  "+modeStatus+"\nСбои за сутки  ·  "+exit;
+    }
+
+    @android.annotation.TargetApi(30)
+    private static final class Exits {
+        static String latest(Context context) throws android.content.pm.PackageManager.NameNotFoundException {
+            ActivityManager manager=context.getSystemService(ActivityManager.class);
+            String name=context.getPackageName();
+            long now=System.currentTimeMillis();
+            long since=Math.max(now-ReleaseInfo.DAY,
+                    context.getPackageManager().getPackageInfo(name,0).lastUpdateTime);
+            // Only a fixed category. Never read traces, descriptions, URLs or process state.
+            for (ApplicationExitInfo event:manager.getHistoricalProcessExitReasons(name,0,24)) {
+                if (event.getTimestamp()<since || event.getTimestamp()>now ||
+                        !name.equals(event.getProcessName())) continue;
+                switch(event.getReason()) {
+                    case ApplicationExitInfo.REASON_ANR: return "приложение не отвечало";
+                    case ApplicationExitInfo.REASON_CRASH: return "ошибка приложения";
+                    case ApplicationExitInfo.REASON_CRASH_NATIVE: return "ошибка библиотеки";
+                    case ApplicationExitInfo.REASON_LOW_MEMORY: return "не хватило памяти";
+                    default: break;
+                }
+            }
+            return "нет записей";
+        }
     }
 
     private void copy() {

@@ -16,6 +16,7 @@ import android.view.View;
 import android.widget.Toast;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.tiktok.blockauthor.Reflect;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,11 +27,22 @@ public final class TiktokFBridge {
     private static final class Route {
         final String key;
         final int action;
-        Route(String id,int action) {this.key="video "+id; this.action=action;}
+        final WeakReference<Activity> owner;
+        Route(String id,int action,Activity owner) {
+            this.key="video "+id;
+            this.action=action;
+            this.owner=new WeakReference<>(owner);
+        }
     }
 
     private static void hint(Context context,String message) {
         Toast.makeText(context,message,Toast.LENGTH_SHORT).show();
+    }
+
+    public static void onContextReady(Context context) {
+        MediaCache.reconcileAsync(context);
+        if (context!=null && Build.VERSION.SDK_INT>=25 && Utils.isMainProcess())
+            MAIN.post(()->Updates.beforeHome(context));
     }
 
     public static void onHome(Context context) {
@@ -50,6 +62,11 @@ public final class TiktokFBridge {
         DownloadPanel.style(button);
     }
 
+    private static boolean stillVisible(Activity a) {
+        return a!=null && WindowGate.sameOwner(a,Utils.getVisibleActivity(),a.hasWindowFocus(),
+                a.isFinishing() || a.isDestroyed());
+    }
+
     public static boolean offer(Object post,Context context) {
         if(post==null || context==null ||
            Reflect.property(post,"getPhotoModeImageInfo","photoModeImageInfo")!=null) return false;
@@ -58,10 +75,10 @@ public final class TiktokFBridge {
         String id=Reflect.string(post,"getAid","aid");
         Object video=Reflect.property(post,"getVideo","video");
         if(id==null || video==null) return false;
+        final Activity a=context instanceof Activity ? (Activity)context : Utils.getVisibleActivity();
+        if (a==null) return false;
         MAIN.post(()->{
-            Activity a=Utils.getVisibleActivity();
-            if(a==null && context instanceof Activity) a=(Activity)context;
-            if(a==null || a.isFinishing() || a.isDestroyed()) return;
+            if (!stillVisible(a)) return;
             try {
                 choose(a,id,post,video);
             } catch(RuntimeException invalid) {
@@ -90,7 +107,7 @@ public final class TiktokFBridge {
         DownloadPanel.show(a,titles.toArray(new String[0]),details.toArray(new String[0]),(index,action)->{
             if(VideoDownloads.saving(id)){hint(a,"Этот ролик уже загружается");return;}
             // Bind to the original post even if the feed advances underneath the dialog.
-            ROUTE.set(new Route(id,action));
+            ROUTE.set(new Route(id,action,a));
             try {
                 if(!VideoDownloads.startPicked(post,a,picks.get(index)))
                     hint(a,"Скачивание недоступно для этого видео");
@@ -136,8 +153,10 @@ public final class TiktokFBridge {
         Uri uri=saved.uri;
         MediaJobScheduler.said(message);
         MAIN.postDelayed(()->{
-            Activity a=Utils.getVisibleActivity();
-            if(a==null || a.isFinishing() || a.isDestroyed() || !a.hasWindowFocus()){
+            // A download can finish after the user opened an unrelated form. Keep
+            // the local copy, but never start a chooser in the new window.
+            Activity a=selected.owner.get();
+            if(!stillVisible(a)){
                 SaveNotice.saved(message,saved);
                 return;
             }

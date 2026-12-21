@@ -7,7 +7,8 @@ import subprocess as sp
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 from icon import compile_icon
-from manifest import resource_names, with_settings_screen
+from manifest import with_settings_screen
+from shortcut import SHORTCUT, XML, with_shortcut
 
 # These precompiled ART hints refer to the unmodified DEX checksums and method tables.
 # The device can compile the final APK using its own runtime profile.
@@ -32,6 +33,7 @@ def integrate(root: Path, apk: Path, sdk: Path, tools: Path, java: Path, cli: Pa
         sp.run([*compiler, '--release','8','-cp',os.pathsep.join(map(str,[android,api])),
                 '-d',app,source/'DownloadPanel.java',source/'TiktokFBridge.java',
                 source/'Updates.java',source/'UpdateRow.java',source/'ReleaseInfo.java',
+                source/'WindowGate.java',source/'PauseMode.java',source/'ExtensionMode.java',
                 source/'VersionActivity.java'],check=True)
         sp.run([java,'-cp',tools/'lib/d8.jar','com.android.tools.r8.D8','--min-api','23',
                 '--lib',android,'--classpath',api,'--output',tmp/'ui.zip',
@@ -49,8 +51,10 @@ def integrate(root: Path, apk: Path, sdk: Path, tools: Path, java: Path, cli: Pa
             if b'Lapp/morphe/extension/tiktok/inbox/AutoStreakReceiver;\0' not in data:
                 raise RuntimeError('Missing Metra extension in the final DEX')
             (tmp/'metra.dex').write_bytes(data)
-            (tmp/'AndroidManifest.xml').write_bytes(with_settings_screen(z.read('AndroidManifest.xml')))
-            resource_names(z.read('resources.arsc'))
+            if XML in z.NameToInfo:
+                raise ValueError('Unexpected pre-existing shortcut XML')
+            (tmp/'AndroidManifest.xml').write_bytes(with_settings_screen(z.read('AndroidManifest.xml'),SHORTCUT))
+            (tmp/'resources.arsc').write_bytes(with_shortcut(z.read('resources.arsc'),source/'icon'))
         with ZipFile(tmp/'ui.zip') as ui:
             (tmp/extra).write_bytes(ui.read('classes.dex'))
         sp.run([java,'-cp',os.pathsep.join(map(str,[cli, host])),'Connect',
@@ -62,17 +66,14 @@ def integrate(root: Path, apk: Path, sdk: Path, tools: Path, java: Path, cli: Pa
                    *compile_icon(root,tmp,sdk,tools)]
         sp.run(['zip','-q',archive,*changed],cwd=tmp,check=True)
         aligned=tmp/'aligned.apk'
-        # aapt requires resources.arsc to remain uncompressed on modern Android.
-        with ZipFile(archive) as rebuilt:
-            if rebuilt.getinfo('resources.arsc').compress_type != 0:
-                (tmp/'resources.arsc').write_bytes(rebuilt.read('resources.arsc'))
-        if (tmp/'resources.arsc').exists():
-            sp.run(['zip','-0q',archive,'resources.arsc'],cwd=tmp,check=True)
+        # Android needs the table uncompressed. Keep all original identifiers.
+        sp.run(['zip','-0q',archive,'resources.arsc'],cwd=tmp,check=True)
+        changed.append('resources.arsc')
         sp.run([tools/'zipalign','-P','16','4',archive,aligned],check=True)
         with ZipFile(apk) as old, ZipFile(aligned) as new:
             if new.getinfo('resources.arsc').compress_type != 0:
                 raise RuntimeError('The resource table must be uncompressed')
-            if len(new.infolist()) != len(old.infolist())+1-len(OLD_PROFILES):
+            if len(new.infolist()) != len(old.infolist())+2-len(OLD_PROFILES):
                 raise RuntimeError('Unexpected entries in final APK')
             for info in old.infolist():
                 if info.filename in OLD_PROFILES:

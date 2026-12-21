@@ -14,6 +14,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.Toast;
 
 import java.io.IOException;
@@ -22,6 +25,7 @@ import java.lang.ref.WeakReference;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.WeakHashMap;
 import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONObject;
 
@@ -33,7 +37,8 @@ final class Updates {
     private static final String SUCCESS = "success", VERSION = "latest", NOTES = "notes", SEEN = "seen";
     private static final String SHORTCUT = "tiktokf.settings";
     private static final ArrayList<WeakReference<Runnable>> watchers = new ArrayList<>();
-    private static WeakReference<Activity> home = new WeakReference<>(null);
+    private static final WindowGate<Activity> homes = new WindowGate<>();
+    private static WeakReference<View> notice = new WeakReference<>(null);
     private static boolean busy;
     private static boolean failed;
     private static boolean requestedManually;
@@ -72,14 +77,22 @@ final class Updates {
         }
     }
 
+    // The onboarding and login screens may be the only ones a new installation
+    // ever visits. Register local shortcut maintenance independently of the feed.
+    static void beforeHome(Context context) {
+        Context app=context.getApplicationContext();
+        if (!(app instanceof Application)) return;
+        if (lifecycle==null) {
+            lifecycle=new Lifecycle((Application)app);
+            ((Application)app).registerActivityLifecycleCallbacks(lifecycle);
+        }
+        lifecycle.scheduleShortcut(1400);
+    }
+
     static void onHome(Activity activity) {
         removeObsoleteSwitches(activity);
-        home=new WeakReference<>(activity);
-        if (lifecycle==null) {
-            lifecycle=new Lifecycle(activity.getApplication());
-            activity.getApplication().registerActivityLifecycleCallbacks(lifecycle);
-        }
-        lifecycle.open();
+        homes.register(activity);
+        beforeHome(activity);
     }
 
     /**
@@ -98,16 +111,30 @@ final class Updates {
         if (removal!=null) removal.apply();
     }
 
-    /** Work only at app transitions. No service, alarm or background polling. */
+    private static Activity activeHome() {
+        Activity a=homes.current();
+        return a!=null && !a.isFinishing() && !a.isDestroyed() && a.hasWindowFocus()
+                && !ExtensionMode.pausedNow() ? a : null;
+    }
+
+    private static void removeNotice() {
+        View line=notice.get();
+        notice.clear();
+        if (line!=null && line.getParent() instanceof ViewGroup)
+            ((ViewGroup)line.getParent()).removeView(line);
+    }
+
+    /** A permission dialog or different activity must never inherit
+     * a queued home check. The launcher shortcut is local and stays available before login. */
     private static final class Lifecycle implements Application.ActivityLifecycleCallbacks {
-        private final Application app;
+        private final WeakHashMap<Activity,ViewTreeObserver.OnWindowFocusChangeListener> listeners
+                =new WeakHashMap<>();
         private final Runnable visit;
         private final Runnable shortcut;
         private int started;
         Lifecycle(Application app){
-            this.app=app;
             visit=()->{
-                if (started==0) return;
+                if (activeHome()==null) return;
                 check(app,false);
                 if (!busy) notifyOnHome(app);
             };
@@ -116,34 +143,66 @@ final class Updates {
                     new Thread(()->Shortcut.add(app),"TiktokF settings shortcut").start();
             };
         }
-        void open(){
+        private void changed(Activity previous) {
+            Activity current=homes.current();
+            if (previous==current) return;
             MAIN.removeCallbacks(visit);
-            MAIN.postDelayed(visit,2800);
-            scheduleShortcut(3000);
+            removeNotice();
+            if (current!=null) MAIN.postDelayed(visit,2400);
+        }
+        private void focus(Activity a,boolean focused) {
+            Activity previous=homes.current();
+            homes.focus(a,focused);
+            changed(previous);
         }
         void scheduleShortcut(long delay){
             MAIN.removeCallbacks(shortcut);
             MAIN.postDelayed(shortcut,delay);
         }
-        public void onActivityStarted(Activity a){ if (started++==0) open(); }
+        public void onActivityStarted(Activity a){
+            if (started++==0) scheduleShortcut(1400);
+        }
         public void onActivityStopped(Activity a){
+            detach(a);
             started=Math.max(0,started-1);
             if(started==0 && !a.isChangingConfigurations()) {
-                MAIN.removeCallbacks(visit);
                 // Some launchers rebuild their entire dynamic list after the home screen starts.
                 scheduleShortcut(950);
             }
         }
         public void onActivityResumed(Activity a) {
-            if (a==home.get()) {
-                MAIN.removeCallbacks(visit);
-                MAIN.postDelayed(visit,2400);
+            Activity previous=homes.current();
+            if (!homes.resume(a)) {
+                changed(previous);
+                return;
             }
+            if (!listeners.containsKey(a)) {
+                WeakReference<Activity> owner=new WeakReference<>(a);
+                ViewTreeObserver.OnWindowFocusChangeListener listener=focused->{
+                    Activity window=owner.get();
+                    if (window!=null) focus(window,focused);
+                };
+                a.getWindow().getDecorView().getViewTreeObserver()
+                    .addOnWindowFocusChangeListener(listener);
+                listeners.put(a,listener);
+            }
+            focus(a,a.hasWindowFocus());
+        }
+        private void detach(Activity a) {
+            Activity previous=homes.current();
+            homes.pause(a);
+            changed(previous);
+            ViewTreeObserver.OnWindowFocusChangeListener listener=listeners.remove(a);
+            if (listener==null) return;
+            View root=a.getWindow().peekDecorView();
+            if (root==null) return;
+            ViewTreeObserver observer=root.getViewTreeObserver();
+            if (observer.isAlive()) observer.removeOnWindowFocusChangeListener(listener);
         }
         public void onActivityCreated(Activity a,Bundle b){}
-        public void onActivityPaused(Activity a){}
+        public void onActivityPaused(Activity a){detach(a);}
         public void onActivitySaveInstanceState(Activity a,Bundle b){}
-        public void onActivityDestroyed(Activity a){}
+        public void onActivityDestroyed(Activity a){detach(a); homes.destroy(a);}
     }
 
     static void check(Context context, boolean manual) {
@@ -207,11 +266,17 @@ final class Updates {
 
     private static void notifyOnHome(Context app) {
         String version=available(app);
-        Activity a=home.get();
+        Activity a=activeHome();
         if (version.isEmpty() || version.equals(prefs(app).getString(SEEN,"")) || !enabled(app)
-                || a==null || a.isFinishing() || a.isDestroyed() || !a.hasWindowFocus()) return;
-        if (UpdateRow.notice(a,version,()->open(a,version)))
+                || a==null) return;
+        removeNotice();
+        View line=UpdateRow.notice(a,version,()->{
+            if (a==activeHome()) open(a,version);
+        });
+        if (line!=null) {
+            notice=new WeakReference<>(line);
             prefs(app).edit().putString(SEEN,version).apply();
+        }
     }
 
     static void open(Context context,String version) {
@@ -231,8 +296,17 @@ final class Updates {
         static void add(Context app) {
             try {
                 ShortcutManager manager=app.getSystemService(ShortcutManager.class);
-                if (manager==null || manager.isRateLimitingActive()) return;
+                if (manager==null) return;
                 java.util.List<ShortcutInfo> dynamic=manager.getDynamicShortcuts();
+                java.util.List<ShortcutInfo> fixed=manager.getManifestShortcuts();
+                // Only retire our old dynamic entry when Android has published
+                // the new static one. Never remove any unrelated shortcuts.
+                for (ShortcutInfo item : fixed) if ("tiktokf.preferences".equals(item.getId()) && item.isEnabled()) {
+                    for (ShortcutInfo old : dynamic) if (SHORTCUT.equals(old.getId()))
+                        manager.removeDynamicShortcuts(java.util.Collections.singletonList(SHORTCUT));
+                    return;
+                }
+                if (manager.isRateLimitingActive()) return;
                 boolean exists=false;
                 for (ShortcutInfo item : dynamic) if (SHORTCUT.equals(item.getId())) {
                     Intent old=item.getIntent();
@@ -241,14 +315,18 @@ final class Updates {
                             "Настройки".contentEquals(item.getShortLabel())) return;
                     exists=true;
                 }
-                if (!exists && dynamic.size()+manager.getManifestShortcuts().size()>=manager.getMaxShortcutCountPerActivity()) return;
+                if (!exists && dynamic.size()+fixed.size()>=manager.getMaxShortcutCountPerActivity()) return;
                 Intent intent=new Intent(app,VersionActivity.class).setAction(Intent.ACTION_VIEW);
                 ShortcutInfo shortcut=new ShortcutInfo.Builder(app,SHORTCUT)
                         .setShortLabel("Настройки").setLongLabel("Настройки")
                         .setIcon(Icon.createWithResource(app,app.getApplicationInfo().icon))
                         .setIntent(intent).setRank(0).build();
-                manager.addDynamicShortcuts(java.util.Collections.singletonList(shortcut));
-            } catch (RuntimeException notSupported) { /* Launcher shortcuts are optional. */ }
+                if (!manager.addDynamicShortcuts(java.util.Collections.singletonList(shortcut)))
+                    android.util.Log.w("TiktokF","Launcher declined the settings shortcut");
+            } catch (RuntimeException notSupported) {
+                android.util.Log.w("TiktokF","Settings shortcut unavailable: "+
+                        notSupported.getClass().getSimpleName());
+            }
         }
     }
 }

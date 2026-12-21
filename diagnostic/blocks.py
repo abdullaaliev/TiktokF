@@ -114,7 +114,14 @@ def delta(previous, apk, output):
                 i = bisect_right(indices,pos)-1
                 base = pos + (offsets[i][1] if i>=0 else 0)
                 if base<0 or data[base:base+len(buf)]!=buf:
-                    base = -1
+                    # A small insertion (e.g. a new launcher string) shifts an
+                    # otherwise identical uncompressed table. Reuse a nearby
+                    # range only if the entire block is byte-for-byte equal.
+                    continuation = runs[-1][0]+runs[-1][2] if runs and runs[-1][0]>=0 else -1
+                    if continuation>=0 and data[continuation:continuation+len(buf)]==buf:
+                        base = continuation
+                    else:
+                        base = data.find(buf,max(0,base-4096),max(0,base+4096+len(buf)))
                 if runs and ((base==-1 and runs[-1][0]==-1) or
                              (runs[-1][0]>=0 and base==runs[-1][0]+runs[-1][2])):
                     runs[-1][2] += len(buf)

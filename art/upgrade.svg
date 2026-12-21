@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="374" height="74" viewBox="0 0 374 74" role="img" aria-labelledby="title" font-family="Helvetica Neue,Arial,Liberation Sans,sans-serif">
-  <title id="title">Скачать «Проверку» 1.6 с подсказками для входа</title>
+  <title id="title">Скачать «Проверку» 1.7 для обновления с 1.3.0</title>
   <rect x="1" y="1" width="372" height="72" rx="22" fill="#103936" stroke="#35877c" stroke-width="1.5"/>
   <g fill="none" stroke="#8ff3dd" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
     <path d="M51 31a15 15 0 0 0-27-4l-2 4m0-10v10h10M22 43a15 15 0 0 0 27 4l2-4m0 10V43H41"/>
   </g>
-  <text x="69" y="34" fill="#edfffa" font-size="22" letter-spacing="-.5" font-weight="700">Проверка 1.6</text>
-  <text x="70" y="55" fill="#addecf" font-size="14" font-weight="500">Вход и установка</text>
+  <text x="69" y="34" fill="#edfffa" font-size="22" letter-spacing="-.5" font-weight="700">Обновить 1.3.0</text>
+  <text x="70" y="55" fill="#addecf" font-size="14" font-weight="500">Через «Проверку» 1.7</text>
   <rect x="276" y="20" width="81" height="34" rx="17" fill="#86edd6"/>
-  <text x="316.5" y="42" fill="#103936" text-anchor="middle" font-size="15" font-weight="700">14,1 МБ</text>
+  <text x="316.5" y="42" fill="#103936" text-anchor="middle" font-size="15" font-weight="700">12,43 МБ</text>
 </svg>

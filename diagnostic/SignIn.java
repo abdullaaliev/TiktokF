@@ -231,7 +231,7 @@ public final class SignIn extends Activity {
             line(detail,"Знак «?» ищите в верхнем углу окна входа. Если видите «Регистрация», выберите «Уже есть аккаунт? Войти».",
                     14,MUTED,16,false);
         }else{
-            button(adjacent?"Открыть TiktokF рядом":"Открыть TiktokF 1.3.0",true,v->launch(adjacent));
+            button(adjacent?"Открыть TiktokF рядом":"Открыть TiktokF 1.3.1",true,v->launch(adjacent));
             if(adjacent)button("Открыть как обычно",false,v->launch(false));
         }
         error=line(detail,"",15,0xffffbfaa,11,false);
@@ -274,7 +274,7 @@ public final class SignIn extends Activity {
     private void launch(boolean split) {
         Intent target=Check.installedLaunch(this);
         if(target==null){
-            message("Не удалось подтвердить, что установлена TiktokF 1.3.0. Вернитесь к проверке.");
+            message("Не удалось подтвердить, что установлена TiktokF 1.3.1. Вернитесь к проверке.");
             return;
         }
         error.setVisibility(View.GONE);

@@ -26,10 +26,10 @@ import java.util.regex.Pattern;
 
 /** Offline check for one known APK. No general-purpose install handler or network access. */
 public final class Check extends Activity {
-    private static final String SOURCE_APP = "dev.tiktokf.android.fold";
     private static final String APP = "com.zhiliaoapp.musically";
-    private static final String HASH = "708df710158b57f7251440b65b91e5cb6a0fbb10b699db7e7b80f3ccc0944cb6";
-    private static final long FILE_SIZE = 388434619L;
+    private static volatile File verifiedApk;
+    private static final String HASH = "e3947536022d101aa69d846a3429b1c578743d211aeed6242c177944e0ab53ff";
+    private static final long FILE_SIZE = 388438840L;
     private static final String ACTION = "dev.tiktokf.check.RESULT";
     private static final int LIGHT = 0xfff3fbf9, MINT = 0xff79ead3, DIM = 0xffb3c5c6, DARK = 0xff101719;
     private static WeakReference<Check> visible = new WeakReference<>(null);
@@ -46,7 +46,7 @@ public final class Check extends Activity {
     private int repaired;
     private String code;
     private int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
-    private static SharedPreferences state(Context c){return c.getSharedPreferences("check-130", MODE_PRIVATE);}
+    private static SharedPreferences state(Context c){return c.getSharedPreferences("check-131", MODE_PRIVATE);}
     private GradientDrawable box(int color) {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(color);
@@ -87,7 +87,7 @@ public final class Check extends Activity {
         col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(24),dp(28),dp(24),dp(28));
         center.addView(col,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER)); resize();
-        label("TiktokF   /   Проверка 1.6",15,MINT,0,true);
+        label("TiktokF   /   Проверка 1.7",15,MINT,0,true);
         title=label("",30,LIGHT,22,true);
         detail=label("",17,LIGHT,12,false);
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
@@ -106,7 +106,8 @@ public final class Check extends Activity {
         });
         copy.setText("Копировать код");
         label("Android "+Build.VERSION.RELEASE+"   ·   "+Build.SUPPORTED_ABIS[0]+"   ·   Без доступа к сети",13,DIM,23,false);
-        setContentView(root); startScreen();
+        // onResume chooses between a pending installer result and a fresh check.
+        setContentView(root);
     }
     private void resize(){
         ViewGroup.LayoutParams lp=col.getLayoutParams();
@@ -149,22 +150,31 @@ public final class Check extends Activity {
     private void startScreen(){
         checked=false;code=null;discardCopy();source=null;previous=null;
         if(installedLaunch(this)!=null){installedScreen();return;}
+        File apk=installedApk(this);
+        if (apk!=null && apk.length()==FILE_SIZE) {verifyInstalled(apk);return;}
+        if (conflict()) {
+            show("Другая подпись","На устройстве есть TikTok или другой мод с тем же именем пакета.",
+                    "Обновить его через TiktokF нельзя. Сохраните рабочий вход и черновики. Для проверки ничего удалять не нужно.",
+                    "Проверить ещё раз");
+            code="OTHER_SIGNER";
+            return;
+        }
         try(android.content.res.AssetFileDescriptor asset=getAssets().openFd("delta.bin")){
-            File apk=new File(getPackageManager().getApplicationInfo(SOURCE_APP,0).sourceDir);
-            if(asset.getLength()>0 && Delta.supported(apk.length()) && apk.canRead()){
+            if(apk!=null && asset.getLength()>0 && Delta.supported(apk.length()) && apk.canRead()){
                 previous=apk;
-                show("Подготовить TiktokF 1.3.0","Эта версия займёт место оригинального TikTok. Соберём файл из установленной копии TiktokF 1.2.1 без доступа к аккаунту.",
-                    "Пока ничего не удаляйте. Сначала проверим файл и совместимость. Установка потребует вашего подтверждения.",
-                    "Подготовить APK");
+                show("Обновить TiktokF","1.3.0   →   1.3.1",
+                    "Соберём обновление из установленного APK и проверим файл. Удалять TiktokF не нужно. Подготовьте около 1 ГБ свободного места.",
+                    "Подготовить обновление");
                 return;
             }
-        }catch(IOException | android.content.pm.PackageManager.NameNotFoundException | SecurityException ignored){}
-        show("Проверить APK","Выберите файл TiktokF-v1.3.0-arm64.apk в «Загрузках».",
+        }catch(IOException | SecurityException ignored){}
+        show("Проверить APK","Выберите файл TiktokF-v1.3.1-arm64.apk в «Загрузках».",
                 "Если часть данных повреждена, попробуем восстановить точную копию на телефоне. Исходный файл останется без изменений. Установку нужно подтвердить отдельно.",
                 "Выбрать APK");
     }
     private void next(){
         if(reading)return;
+        if("OTHER_SIGNER".equals(code)){startScreen();return;}
         SharedPreferences p=state(this);
         if(launchMode) {
             Intent launch=installedLaunch(this);
@@ -222,19 +232,19 @@ public final class Check extends Activity {
           catch(SecurityException unknown) {return true;}
     }
     private void ready(){
-        String description=updated?"Собрано из TiktokF "+origin:restored==null?"TiktokF 1.3.0   ·   388,4 МБ":
+        String description=updated?"Собрано из TiktokF "+origin:restored==null?"TiktokF 1.3.1   ·   388,4 МБ":
                 "Исправлено блоков — "+repaired;
         if(conflict()){
-            show("Сначала сохраните черновики","Файл 1.3.0 проверен. На телефоне уже есть TikTok с другой подписью.",
-                "Проверьте доступ к аккаунту и сохраните нужные видео. Затем вручную удалите оригинальный TikTok и вернитесь сюда. TiktokF 1.2.1 можно оставить. Утилита ничего не удаляет.",
+            show("Другая подпись","Файл 1.3.1 проверен. Уже установлено приложение с тем же именем пакета и другой подписью.",
+                "Обновить это приложение через TiktokF нельзя. Сохраните рабочий вход и черновики. Утилита ничего не удаляет.",
                 "Проверить ещё раз");
             return;
         }
         boolean allowed=getPackageManager().canRequestPackageInstalls();
-        show("TiktokF 1.3.0 готов",description+"\nSHA-256 совпал с файлом релиза.",
-                allowed?"Android попросит подтвердить установку. Старая отдельная копия TiktokF сохранится. Вход в аккаунт выполняется заново."
+        show("TiktokF 1.3.1 готов",description+"\nSHA-256 совпал с файлом релиза.",
+                allowed?"Android попросит подтвердить установку. Обновление ставится поверх TiktokF 1.3.0 без удаления приложения."
                 :"Android запросит разрешение на установку для «Проверки TiktokF». Вернитесь сюда после выбора. Не отключайте защиту телефона.",
-                allowed?"Установить TiktokF 1.3.0":"Настройки этого источника");
+                allowed?"Установить TiktokF 1.3.1":"Настройки этого источника");
     }
     private void problem(String head,String text,String reason){
         discardCopy();reading=false;checked=false;previous=null;code=reason;
@@ -243,7 +253,7 @@ public final class Check extends Activity {
     private void update(File base){
         previous=null;source=null;reading=true;checked=false;code=null;progress.setProgress(0);
         state(this).edit().clear().apply();
-        show("Подготовка APK","Собираем TiktokF 1.3.0 и сверяем файлы.",
+        show("Подготовка APK","Собираем TiktokF 1.3.1 и сверяем файлы.",
              "Оставьте это окно открытым. Данные аккаунта не используются.","");
         new Thread(()->{
             File temporary=null;
@@ -258,9 +268,9 @@ public final class Check extends Activity {
                     restored=candidate;origin=version;updated=true;reading=false;checked=true;ready();
                 });
             }catch(Delta.WrongVersion e){
-                runOnUiThread(()->problem("Другая версия TiktokF","Для этой версии нужен полный APK 1.3.0 из закрытого релиза. Установленное приложение не изменилось.","BASE_MISMATCH"));
+                runOnUiThread(()->problem("Другая версия TiktokF","Для этой версии нужен полный APK 1.3.1 из закрытого релиза. Установленное приложение не изменилось.","BASE_MISMATCH"));
             }catch(IOException | GeneralSecurityException | SecurityException e){
-                runOnUiThread(()->problem("Не удалось собрать APK","Проверьте свободное место. Можно выбрать полный APK 1.3.0 из закрытого релиза.","UPDATE_IO"));
+                runOnUiThread(()->problem("Не удалось собрать APK","Проверьте свободное место. Можно выбрать полный APK 1.3.1 из закрытого релиза.","UPDATE_IO"));
             }finally{
                 if(temporary!=null)temporary.delete();
             }
@@ -287,7 +297,7 @@ public final class Check extends Activity {
                 restored=candidate;repaired=corrected;reading=false;checked=true;ready();
             });
         }catch(Recovery.Damaged failed){
-            runOnUiThread(()->problem("Нужна новая копия","Не удалось восстановить точный APK. Заново скачайте TiktokF 1.3.0 из закрытого релиза.",
+            runOnUiThread(()->problem("Нужна новая копия","Не удалось восстановить точный APK. Заново скачайте TiktokF 1.3.1 из закрытого релиза.",
                     "SHA256_MISMATCH / "+prefix+" / BLOCKS_"+failed.count));
         }catch(Exception error){
             runOnUiThread(()->problem("Не удалось создать копию","Проверьте свободное место и доступ к файлу.",
@@ -336,7 +346,7 @@ public final class Check extends Activity {
                     if(count!=FILE_SIZE || !HASH.equals(hex)){
                         if(!install && count==FILE_SIZE){recover(chosen,hex.substring(0,12));return;}
                         String why=count!=FILE_SIZE?"FILE_SIZE_MISMATCH":"SHA256_MISMATCH / "+hex.substring(0,12);
-                        runOnUiThread(()->problem("Файл отличается","Выберите TiktokF 1.3.0 из закрытого релиза. Этот файл не передан на установку.",why));return;
+                        runOnUiThread(()->problem("Файл отличается","Выберите TiktokF 1.3.1 из закрытого релиза. Этот файл не передан на установку.",why));return;
                     }
                     if(!install){runOnUiThread(()->{reading=false;checked=true;ready();});return;}
                     if(isFinishing() || isDestroyed())return;
@@ -374,24 +384,69 @@ public final class Check extends Activity {
             problem("Окно не открылось","Android не смог показать запрос установки.","NO_CONFIRMATION");
         }
     }
+    private static File installedApk(Context context){
+        PackageManager pm=context.getPackageManager();
+        try {
+            android.content.pm.ApplicationInfo app=pm.getApplicationInfo(APP,0);
+            if(!app.enabled || app.sourceDir==null ||
+                    pm.checkSignatures(context.getPackageName(),APP)!=PackageManager.SIGNATURE_MATCH)return null;
+            return new File(app.sourceDir);
+        } catch(PackageManager.NameNotFoundException | SecurityException missing){return null;}
+    }
+    /** Two builds can share both a signer and the same page-aligned APK size. */
+    private void verifyInstalled(File apk){
+        reading=true;
+        progress.setProgress(0);
+        show("Проверяем версию","Сверяем установленный APK с выпуском 1.3.1.",
+                "Данные аккаунта не используются.","");
+        new Thread(()->{
+            boolean ok=false;
+            try(InputStream input=new FileInputStream(apk)) {
+                MessageDigest digest=MessageDigest.getInstance("SHA-256");
+                byte[] block=new byte[256*1024];
+                int last=-1;
+                long count=0;
+                for(int n;(n=input.read(block))!=-1;){
+                    count+=n;
+                    if(count>FILE_SIZE)break;
+                    digest.update(block,0,n);
+                    int pct=(int)(count*100/FILE_SIZE);
+                    if (pct!=last){last=pct;runOnUiThread(()->progress.setProgress(pct));}
+                }
+                ok=count==FILE_SIZE && HASH.equals(Recovery.hex(digest.digest()));
+            } catch(IOException | GeneralSecurityException | SecurityException unavailable) {}
+            final boolean matches=ok;
+            runOnUiThread(()->{
+                if(isDestroyed()||isFinishing())return;
+                reading=false;
+                if(!apk.equals(installedApk(this))){startScreen();return;}
+                if(matches){
+                    verifiedApk=apk;
+                    if(installedLaunch(this)!=null){installedScreen();return;}
+                }
+                problem("Версия не подтверждена","Установленный APK не удалось сверить с выпуском 1.3.1. Приложение не изменилось.",
+                        "INSTALLED_APK_UNVERIFIED");
+            });
+        },"TiktokF installed release check").start();
+    }
+
     /** A stored installation result can outlive the app. Never launch another build. */
     static Intent installedLaunch(Context context){
         PackageManager pm=context.getPackageManager();
         try {
-            android.content.pm.ApplicationInfo app=pm.getApplicationInfo(APP,0);
-            if(!app.enabled || app.sourceDir==null || new File(app.sourceDir).length()!=FILE_SIZE
-                    || pm.checkSignatures(context.getPackageName(),APP)!=PackageManager.SIGNATURE_MATCH)return null;
+            File app=installedApk(context);
+            if(app==null || app.length()!=FILE_SIZE || !app.equals(verifiedApk))return null;
             Intent launch=pm.getLaunchIntentForPackage(APP);
             if(launch==null || launch.getComponent()==null
                     || !APP.equals(launch.getComponent().getPackageName()))return null;
             return launch;
-        }catch(PackageManager.NameNotFoundException | SecurityException missing){return null;}
+        }catch(SecurityException missing){return null;}
     }
     private void installedScreen(){
         code=null;previous=null;
-        show("TiktokF 1.3.0 установлен","Если видите два значка, отсюда откроется версия 1.3.0.",
-                "Не получается войти по почте? Посмотрите, как подтвердить вход через друзей или по телефону.",
-                "Открыть TiktokF 1.3.0");
+        show("TiktokF 1.3.1 установлен","Подпись и SHA-256 совпали.",
+                "Если экран зависает, удерживайте значок TiktokF и выберите «Настройки» → «Приостановить дополнения». При сообщении о частых попытках не запрашивайте новые коды подряд.",
+                "Открыть TiktokF 1.3.1");
         launchMode=true;
         signIn.setVisibility(View.VISIBLE);
         again.setText("Проверить другой APK");
@@ -414,7 +469,7 @@ public final class Check extends Activity {
             case PackageInstaller.STATUS_FAILURE_BLOCKED:text="Система заблокировала установку. Оставьте защиту включённой.";break;
             case PackageInstaller.STATUS_FAILURE_ABORTED:text="Установка прервана.";break;
             case PackageInstaller.STATUS_FAILURE_INVALID:text="Android отклонил пакет.";break;
-            case PackageInstaller.STATUS_FAILURE_CONFLICT:text="Android обнаружил конфликт. Убедитесь, что сохранили черновики, и проверьте наличие оригинального TikTok. TiktokF 1.2.1 можно оставить.";break;
+            case PackageInstaller.STATUS_FAILURE_CONFLICT:text="Android обнаружил конфликт пакетов. Сохраните рабочий вход и черновики. Для проверки ничего удалять не нужно. TiktokF 1.2.1 устанавливается отдельно.";break;
             case PackageInstaller.STATUS_FAILURE_INCOMPATIBLE:text="Android сообщил о несовместимости пакета с телефоном.";break;
             case PackageInstaller.STATUS_FAILURE_STORAGE:text="Проверьте свободное место в памяти телефона.";break;
             default:text="Система не завершила установку.";

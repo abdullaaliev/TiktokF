@@ -6,9 +6,11 @@ import unittest
 from zipfile import ZipFile
 
 from manifest import ORIGINAL, VERSION_ACTIVITY, resource_names, with_settings_screen
+from shortcut import LABEL, SHORTCUT, XML, append_pool, with_shortcut
 
 NONE = 0xffffffff
 BASE = Path('input/TikTok-48.1.3.apk')
+PREVIOUS = Path('out/TiktokF-v1.3.0-arm64.apk')
 
 
 def example(package=ORIGINAL, applications=1, exported=0x01010010):
@@ -89,6 +91,73 @@ class ManifestTest(unittest.TestCase):
     def test_wrong_size(self):
         with self.assertRaises(ValueError):
             with_settings_screen(example()[:-1])
+
+    def test_launcher_required_for_static_shortcut(self):
+        with self.assertRaises(ValueError):
+            with_settings_screen(example(), SHORTCUT)
+
+    def test_utf8_pool_preserves_styles(self):
+        # The first offset is a string. The second one belongs to a style.
+        prefix = pack('<HHIIIIII', 1,28,44,1,1,0x100,36,40)
+        old = prefix + pack('<II',0,0) + b'\1\1A\0' + bytes([255])*4
+        output, index = append_pool(old, ('Настройки', XML))
+        self.assertEqual(index, 1)
+        count, styles, _, first, style = unpack_from('<5I', output, 8)
+        self.assertEqual((count, styles, first), (3,1,44))
+        self.assertEqual(output[style:], old[40:])
+        positions = unpack_from('<4I', output, 28)
+        self.assertEqual(positions[:2], (0,4))
+        self.assertEqual(positions[3], 0)
+        self.assertEqual(output[first:first+4], old[36:40])
+        self.assertEqual(output[first+4:first+6], bytes([9,18]))
+        with self.assertRaises(ValueError):
+            append_pool(old, ('x'*128,))
+
+    @unittest.skipUnless(BASE.is_file(), 'optional source APK missing')
+    def test_launcher_binding(self):
+        with ZipFile(BASE) as apk:
+            original = apk.read('AndroidManifest.xml')
+        output = with_settings_screen(original, SHORTCUT)
+        previous, current = node_list(original), node_list(output)
+        self.assertEqual(len(current), len(previous)+4)
+        new_nodes = []
+        i = 0
+        for node in current:
+            if i < len(previous) and node == previous[i]:
+                i += 1
+            else:
+                new_nodes.append(node)
+        self.assertEqual(i,len(previous))
+        metadata, _, screen, _ = new_nodes
+        self.assertEqual(unpack_from('<BI',metadata,71), (1,SHORTCUT))
+        self.assertEqual(unpack_from('<H',screen,28)[0],4)
+        self.assertEqual(unpack_from('<BI',screen,71), (0x12,0))
+        self.assertEqual(unpack_from('<BI',screen,111), (0x12,NONE))
+        self.assertEqual(output.count('android.app.shortcuts'.encode('utf-16le')),1)
+        with self.assertRaises(ValueError):
+            with_settings_screen(output, SHORTCUT)
+
+    @unittest.skipUnless(BASE.is_file(), 'optional source APK missing')
+    def test_unmerged_resources_rejected(self):
+        # The original and the patcher's merged table use different key headers.
+        with ZipFile(BASE) as apk:
+            with self.assertRaisesRegex(ValueError, 'launcher resource table'):
+                with_shortcut(apk.read('resources.arsc'),Path('ui/icon'))
+
+    @unittest.skipUnless(PREVIOUS.is_file(), 'optional merged file missing')
+    def test_shortcut_resources_are_additive(self):
+        with ZipFile(PREVIOUS) as apk:
+            original = apk.read('resources.arsc')
+        source = Path('ui/icon')
+        result = with_shortcut(original,source)
+        self.assertEqual(resource_names(original),resource_names(result))
+        self.assertIn(XML.encode(), result)
+        self.assertIn('Настройки'.encode(), result)
+        ids = (source/'stable-ids.txt').read_text()
+        self.assertIn(f'string/tiktokf_settings = 0x{LABEL:x}',ids)
+        self.assertIn(f'xml/tiktokf_preferences = 0x{SHORTCUT:x}',ids)
+        with self.assertRaises(ValueError):
+            with_shortcut(result, source)
 
     @unittest.skipUnless(BASE.is_file(), 'optional source APK missing')
     def test_base_input(self):
