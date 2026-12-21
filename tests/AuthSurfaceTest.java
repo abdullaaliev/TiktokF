@@ -2,6 +2,7 @@
 import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile;
 import com.android.tools.smali.dexlib2.iface.ClassDef;
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction;
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference;
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
 import com.android.tools.smali.dexlib2.writer.io.MemoryDataStore;
 import com.android.tools.smali.dexlib2.writer.pool.DexPool;
@@ -24,9 +25,21 @@ public final class AuthSurfaceTest {
     private static final Pattern NAMES = Pattern.compile(
         "login|captcha|passport|signin|sign_in|one_time_pass|/otp/|/account/|/sso/|/verification/|/verify/|/auth/|/oauth/",
         Pattern.CASE_INSENSITIVE);
+    // The email form is native. Its help and recovery screens can open in SparkActivity.
+    // The samples can overlap. Normalize each class once and count it in each matching group.
+    private static final Pattern WEB = Pattern.compile(
+        "^Lcom/bytedance/hybrid/spark/|^Lcom/bytedance/ies/bullet/kit/web/|^Landroidx/webkit/"
+        + "|webview|webchromeclient|webresourcerequest|websettings|cookiesyncmanager"
+        + "|cookiemanager|webresourceerror|webresourceresponse", Pattern.CASE_INSENSITIVE);
     private static final String EXT="Lapp/morphe/extension/tiktok/";
+    // Some optional components ship even in builds with those patches disabled.
+    // Reject direct calls and field accesses from the app, not unused definitions.
+    private static final Pattern OPTIONAL = Pattern.compile(Pattern.quote(EXT)
+        + "(?:spoof/(?:sim|region)/.+|(?:featurecontrols/CaptchaGate|misc/PasskeySignIn"
+        + "|privacy/BrowserPrivacyGuard|privacy/ResourceBatteryGovernor|follow/VerifyTraffic"
+        + "|network/NetworkProxy|theme/AmoledWebPages|font/WebFont)(?:\\$[^;]+)?;)");
     private final Map<String,byte[]> classes = new HashMap<>(), libraries = new HashMap<>();
-    private int selected, methods, compared, changed, localOverrides;
+    private int selected, methods, webClasses, webMethods, compared, changed, localOverrides;
     private static byte[] normalize(ClassDef c, DexBackedDexFile file, MessageDigest sha) throws IOException {
         var pool=new DexPool(file.getOpcodes());
         var buffer=new MemoryDataStore(2048);
@@ -38,7 +51,7 @@ public final class AuthSurfaceTest {
     }
 
     private static boolean override(String name) {
-        return name.startsWith(EXT+"spoof/sim/") || name.startsWith(EXT+"spoof/region/");
+        return name.startsWith(EXT) && OPTIONAL.matcher(name).matches();
     }
     private void checkCalls(ClassDef c) {
         if (c.getType().startsWith("Lapp/morphe/")) return;
@@ -46,8 +59,10 @@ public final class AuthSurfaceTest {
             var code=m.getImplementation();
             if(code==null) continue;
             for(var instruction:code.getInstructions()) {
-                if (instruction instanceof ReferenceInstruction ref
-                        && ref.getReference() instanceof MethodReference call && override(call.getDefiningClass()))
+                if (!(instruction instanceof ReferenceInstruction ref)) continue;
+                var target=ref.getReference();
+                if ((target instanceof MethodReference call && override(call.getDefiningClass()))
+                        || (target instanceof FieldReference field && override(field.getDefiningClass())))
                     localOverrides++;
             }
         }
@@ -80,12 +95,16 @@ public final class AuthSurfaceTest {
                     for(ClassDef c:d.getClasses()){
                         if(inspect) checkCalls(c);
                         String t=c.getType();
-                        if(t.startsWith("Lapp/morphe/") || !NAMES.matcher(t).find()) continue;
+                        if (t.startsWith("Lapp/morphe/")) continue;
+                        boolean auth=NAMES.matcher(t).find(), web=WEB.matcher(t).find();
+                        if (!auth && !web) continue;
                         byte[] digest=normalize(c,d,sha);
                         if(original) {
                             if(classes.put(t,digest)!=null) throw new IOException("Duplicate class");
-                            selected++;
-                            for(var m:c.getMethods()) methods++;
+                            int count=0;
+                            for(var m:c.getMethods()) count++;
+                            if (auth) {selected++; methods+=count;}
+                            if (web) {webClasses++; webMethods+=count;}
                         } else if(!Arrays.equals(digest,classes.remove(t))) changed++;
                     }
                 }
@@ -96,10 +115,11 @@ public final class AuthSurfaceTest {
     private void verify(String input, String candidate) throws Exception {
         scan(input,true);
         scan(candidate,false);
-        System.out.printf("Classes %d, methods %d, changed %d, absent %d, ARM64 libraries %d, SIM/region calls %d%n",
-                selected,methods,changed,classes.size(),compared,localOverrides);
+        System.out.printf("Login classes %d, methods %d. Web classes %d, methods %d.%n"
+                + "Changed or added %d, absent %d, ARM64 libraries %d, direct optional references %d%n",
+                selected,methods,webClasses,webMethods,changed,classes.size(),compared,localOverrides);
         if (!libraries.isEmpty() || compared!=295 || !classes.isEmpty() || changed!=0 ||
-                selected!=1452 || methods!=8147 || localOverrides!=0) {
+                selected!=1452 || methods!=8147 || webClasses!=340 || webMethods!=1729 || localOverrides!=0) {
             throw new IllegalStateException("Review the build profile and baseline");
         }
     }
