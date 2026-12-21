@@ -2,17 +2,39 @@
   <img src="art/banner.svg" width="100%" alt="TiktokF для Galaxy Z Fold8 · Android ARM64">
 </p>
 
-<h2 align="center">TikTok You · Видео в WhatsApp</h2>
+<h2 align="center">TikTok You 5.2 · Кнопка под лупой</h2>
 
 <p align="center">
-  <a href="https://github.com/abdullaaliev/TiktokF-releases/releases/download/video-v1.0/TiktokF-Video-1.0.apk"><img src="art/download-video.svg" width="388" alt="Скачать TiktokF Видео 1.0 · Для TikTok You · 29 КБ"></a>
+  <a href="https://github.com/abdullaaliev/TiktokF-releases/releases/download/you-v1.0/TiktokF-You-1.0-47.9.3-arm64.apk"><img src="art/download-you.svg" width="430" alt="Скачать TiktokF You 1.0 для Android ARM64 · APK, 391 МБ"></a>
   <br>
-  <a href="https://github.com/abdullaaliev/TiktokF-releases/releases/download/video-v1.0/TiktokF-Video-1.0.apk"><b>Скачать TiktokF Видео</b></a>　·　<a href="video/README.md">Инструкция и экраны</a>
+  <a href="https://github.com/abdullaaliev/TiktokF-releases/releases/download/you-v1.0/TiktokF-You-1.0-47.9.3-arm64.apk"><b>Скачать APK</b></a>　·　<a href="you/README.md">Установка и сборка</a>　·　<a href="https://github.com/abdullaaliev/TiktokF-releases/releases/tag/you-v1.0">Закрытый релиз</a>
   <br>
-  <sub>Закрытый релиз · Откройте ссылку под аккаунтом GitHub с доступом.</sub>
+  <sub>Тестовая сборка · TikTok 47.9.3 · Для скачивания войдите в GitHub под аккаунтом с доступом к релизу.</sub>
 </p>
 
-Отдельная кнопка **«Видео в WhatsApp»** в шторке Android. Сохраните ролик в TikTok You, нажмите кнопку, выберите файл и чат. Удалять TikTok You или входить через другое приложение не требуется.
+**Один APK.** В ленте нажмите стрелку под лупой, выберите качество и нажмите **«Отправить в WhatsApp»** или **«Сохранить в галерею»**. В WhatsApp откроется выбор чата с файлом MP4. Отправку подтверждаете вы.
+
+<p align="center">
+  <img src="art/you-narrow.png" width="19%" alt="Стрелка под лупой в тестовой ленте">
+  <img src="art/you-choices.png" width="19%" alt="Выбор качества и действия на внешнем экране">
+  <img src="art/you-fold.png" width="55%" alt="На раскрытом экране Fold панель расположена справа от сгиба">
+  <br>
+  <sub>Панель из APK на тестовой ленте Android 17. При складывании экрана выбранное качество сохраняется.</sub>
+</p>
+
+- **Исходное качество** сохраняет предоставленный файл без перекодирования. Доступные варианты меньшего размера зависят от исходника. Видео обрабатывается на телефоне.
+- **Сохранение** записывает ролик в `Movies/TikTok` на Android 10 и новее. При отправке в WhatsApp модуль передаёт временную копию. Поддерживается и WhatsApp Business.
+- **Разрешение автора** учитывается при загрузке. Для ролика нужен [доступный файл для скачивания](https://support.tiktok.com/ru/using-tiktok/exploring-videos/video-downloads).
+
+> [!IMPORTANT]
+> APK подписан ключом TiktokF. У TikTok You и официального TikTok тот же идентификатор пакета и другие подписи. Перед удалением установленной версии сохраните черновики и убедитесь, что сможете снова войти. [Как Android проверяет обновления](https://developer.android.com/studio/publish/app-signing).
+>
+> Установка и запуск проверены на эмуляторе Android 17. Проверки входа в аккаунт, живой ленты и отправки в установленный WhatsApp на физическом Fold пока нет.
+
+<details>
+<summary>Предыдущие варианты для отдельной установки и проверки входа</summary>
+
+[Старая утилита «TiktokF Видео»](video/README.md) добавляет плитку в шторку Android. Для TiktokF You 1.0 она не нужна.
 
 <h2 align="center">TiktokF 1.3.2 · Тест входа на TikTok 47.9.3</h2>
 
@@ -28,6 +50,8 @@
 > Тестовая сборка для чистой установки. На Android 17 проверены форма входа по почте и восстановление. **Вход до профиля пока не подтверждён.** Установка поверх TiktokF 1.3.0 и 1.3.1 невозможна. Сохраните работающий TikTok You и оригинал. При удалении приложения [можно потерять черновики](https://support.tiktok.com/ru/using-tiktok/creating-videos/editing-posting-and-deleting).
 
 Для теста нужен Android со свободным пакетом `com.zhiliaoapp.musically`. Удерживайте значок TiktokF и выберите **Настройки → Проверить на устройстве**. Ищите пометку **Тест 47.9.3**. Если Android отклонил установку, используйте [«Проверку» 1.8 · 18,4 МБ](https://github.com/abdullaaliev/TiktokF-releases/releases/download/check-v1.8/TiktokF-Check-1.8.apk) с уже скачанным APK. [Как получить код ошибки](https://github.com/abdullaaliev/TiktokF/tree/test/47.9.3/diagnostic).
+
+</details>
 
 ## Стабильная версия 1.3.1 · TikTok 48.1.3
 

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="470" height="94" viewBox="0 0 470 94" role="img" aria-labelledby="label" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif">
+  <title id="label">Скачать TiktokF You 1.0. Один APK для Android ARM64, 391 МБ</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1=".25" x2="1" y2=".76">
+      <stop stop-color="#163336"/><stop offset="1" stop-color="#101a20"/>
+    </linearGradient>
+    <linearGradient id="shine" x2=".9" y2=".7">
+      <stop stop-color="#a1f6dd"/><stop offset="1" stop-color="#72e7cf"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="468" height="92" rx="26" fill="url(#bg)" stroke="#438077" stroke-width="1.5"/>
+  <g transform="translate(21 20)">
+    <rect width="54" height="54" rx="17" fill="#244743"/>
+    <path fill="#c6f8e8" d="M10 12 24 17V43L10 38Z"/>
+    <path fill="#76efd3" d="M29 17 44 12V20L36 23V27L43 24.5V32L36 34.5V40L29 43Z"/>
+  </g>
+  <text x="91" y="42" font-size="23" font-weight="700" letter-spacing="-.6" fill="#f7fafa">TiktokF You 1.0</text>
+  <text x="92" y="65" font-size="15.5" fill="#b5d7d0">ARM64 · 391 МБ</text>
+  <rect x="278" y="22" width="173" height="50" rx="25" fill="url(#shine)"/>
+  <g transform="translate(297 35)" fill="none" stroke="#0b322e" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 2.5V15M6.5 9.5 12 15 17.5 9.5M3 15V18Q3 21 6 21H18Q21 21 21 18V15"/>
+  </g>
+  <text x="331" y="53.5" font-size="18.5" letter-spacing="-.4" font-weight="700" fill="#092b2a">Скачать APK</text>
+</svg>
