@@ -36,10 +36,10 @@ public final class Check extends Activity {
     private static Intent confirmation;
     private static final int PICK = 42;
     private LinearLayout col;
-    private TextView title, detail, note, action, again, copy;
+    private TextView title, detail, note, action, again, copy, signIn;
     private ProgressBar progress;
     private Uri source;
-    private boolean reading, checked;
+    private boolean reading, checked, launchMode;
     private File restored, previous;
     private boolean updated;
     private String origin;
@@ -87,7 +87,7 @@ public final class Check extends Activity {
         col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(24),dp(28),dp(24),dp(28));
         center.addView(col,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER)); resize();
-        label("TiktokF   /   Проверка 1.5",15,MINT,0,true);
+        label("TiktokF   /   Проверка 1.6",15,MINT,0,true);
         title=label("",30,LIGHT,22,true);
         detail=label("",17,LIGHT,12,false);
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
@@ -96,6 +96,8 @@ public final class Check extends Activity {
         col.addView(progress,bar);
         note=label("",14,DIM,18,false);
         action=button(true,v->next());
+        signIn=button(false,v->startActivity(new Intent(this,SignIn.class)));
+        signIn.setText("Способы входа");
         again=button(false,v->pick());again.setText("Выбрать другой файл");
         copy=button(false,v->{
             if(code==null)return;
@@ -132,9 +134,12 @@ public final class Check extends Activity {
             p.edit().remove("session").apply();
         }
         if(checked)ready();
+        else if(code==null)startScreen();
     }
     private void show(String head,String text,String extra,String primary){
+        launchMode=false;
         title.setText(head);detail.setText(text);note.setText(extra);
+        signIn.setVisibility(View.GONE);
         action.setText(primary); action.setVisibility(primary.isEmpty()?View.GONE:View.VISIBLE);
         progress.setVisibility(reading ? View.VISIBLE:View.GONE);
         again.setVisibility((checked||previous!=null)&&!reading&&!primary.isEmpty()?View.VISIBLE:View.GONE);
@@ -143,6 +148,7 @@ public final class Check extends Activity {
     }
     private void startScreen(){
         checked=false;code=null;discardCopy();source=null;previous=null;
+        if(installedLaunch(this)!=null){installedScreen();return;}
         try(android.content.res.AssetFileDescriptor asset=getAssets().openFd("delta.bin")){
             File apk=new File(getPackageManager().getApplicationInfo(SOURCE_APP,0).sourceDir);
             if(asset.getLength()>0 && Delta.supported(apk.length()) && apk.canRead()){
@@ -160,18 +166,21 @@ public final class Check extends Activity {
     private void next(){
         if(reading)return;
         SharedPreferences p=state(this);
-        if(p.contains("result")) {
-            if(p.getInt("result",-1)==PackageInstaller.STATUS_SUCCESS) {
-                Intent launch=installedLaunch();
-                if(launch!=null) {
-                    try{startActivity(launch);return;}
-                    catch(ActivityNotFoundException | SecurityException unavailable){
-                        p.edit().clear().apply();
-                        problem("Не удалось открыть приложение","Откройте TiktokF с рабочего стола и проверьте версию в настройках.","LAUNCH_UNAVAILABLE");
-                        return;
-                    }
+        if(launchMode) {
+            Intent launch=installedLaunch(this);
+            if(launch!=null) {
+                try{startActivity(launch);return;}
+                catch(ActivityNotFoundException | SecurityException unavailable){
+                    p.edit().clear().apply();
+                    problem("Не удалось открыть приложение","Откройте TiktokF с рабочего стола и проверьте версию в настройках.","LAUNCH_UNAVAILABLE");
+                    return;
                 }
             }
+            p.edit().clear().apply();
+            startScreen();
+            return;
+        }
+        if(p.contains("result")) {
             p.edit().clear().apply();
             startScreen();
             return;
@@ -366,32 +375,38 @@ public final class Check extends Activity {
         }
     }
     /** A stored installation result can outlive the app. Never launch another build. */
-    private Intent installedLaunch(){
-        PackageManager pm=getPackageManager();
+    static Intent installedLaunch(Context context){
+        PackageManager pm=context.getPackageManager();
         try {
             android.content.pm.ApplicationInfo app=pm.getApplicationInfo(APP,0);
             if(!app.enabled || app.sourceDir==null || new File(app.sourceDir).length()!=FILE_SIZE
-                    || pm.checkSignatures(getPackageName(),APP)!=PackageManager.SIGNATURE_MATCH)return null;
+                    || pm.checkSignatures(context.getPackageName(),APP)!=PackageManager.SIGNATURE_MATCH)return null;
             Intent launch=pm.getLaunchIntentForPackage(APP);
             if(launch==null || launch.getComponent()==null
                     || !APP.equals(launch.getComponent().getPackageName()))return null;
             return launch;
         }catch(PackageManager.NameNotFoundException | SecurityException missing){return null;}
     }
+    private void installedScreen(){
+        code=null;previous=null;
+        show("TiktokF 1.3.0 установлен","Если видите два значка, отсюда откроется версия 1.3.0.",
+                "Не получается войти по почте? Посмотрите, как подтвердить вход через друзей или по телефону.",
+                "Открыть TiktokF 1.3.0");
+        launchMode=true;
+        signIn.setVisibility(View.VISIBLE);
+        again.setText("Проверить другой APK");
+        again.setVisibility(View.VISIBLE);
+    }
     private void showResult(SharedPreferences p){
         int status=p.getInt("result",-999);
         reading=false;checked=false;code=p.getString("code","STATUS_"+status);
         if(status==PackageInstaller.STATUS_SUCCESS){
-            if(installedLaunch()==null){
+            if(installedLaunch(this)==null){
                 p.edit().clear().apply();
                 startScreen();
                 return;
             }
-            code=null;previous=null;
-            show("TiktokF 1.3.0 установлен","Если на телефоне два значка TiktokF, кнопка ниже откроет новую версию.",
-                    "После первого запуска зажмите значок на рабочем столе и выберите «Настройки», чтобы посмотреть версию.",
-                    "Открыть TiktokF 1.3.0");
-            again.setVisibility(View.VISIBLE);
+            installedScreen();
             return;
         }
         String text;

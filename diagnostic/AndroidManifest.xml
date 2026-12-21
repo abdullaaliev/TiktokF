@@ -1,10 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="dev.tiktokf.check" android:versionCode="6" android:versionName="1.5">
+    package="dev.tiktokf.check" android:versionCode="7" android:versionName="1.6">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <queries>
         <package android:name="dev.tiktokf.android.fold"/>
         <package android:name="com.zhiliaoapp.musically"/>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <category android:name="android.intent.category.BROWSABLE"/>
+            <data android:scheme="https"/>
+        </intent>
     </queries>
     <application android:allowBackup="false" android:label="Проверка TiktokF"
         android:icon="@mipmap/check" android:theme="@style/CheckTheme"
@@ -16,6 +21,8 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity android:name=".SignIn" android:exported="false" android:label="Способы входа"
+            android:configChanges="screenSize|smallestScreenSize|orientation|keyboardHidden|screenLayout|density"/>
         <receiver android:name=".Check$Result" android:exported="false"/>
     </application>
 </manifest>
