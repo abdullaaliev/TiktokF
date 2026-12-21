@@ -8,7 +8,7 @@ VERSION_ACTIVITY = 'app.morphe.extension.tiktok.download.VersionActivity'
 
 def resource_names(data):
     """Read the base and split package names without rewriting the table."""
-    if len(data) < 12 or unpack_from('<HHII', data) != (2, 12, len(data), 13):
+    if len(data) < 12 or unpack_from('<HHII', data) != (2, 12, len(data), 12):
         raise ValueError('Unexpected resource table')
     packages, libraries = {}, []
 
@@ -44,8 +44,8 @@ def resource_names(data):
                 raise ValueError('Invalid library table')
             for entry in range(start+size, limit, 260):
                 libraries.append((unpack_from('<I', data, entry)[0], package_name(entry+4)))
-    if (len(set(packages.values())) != 13 or packages.get(0x7f) != ORIGINAL
-            or len(libraries) != 90 or any(packages.get(i) != name for i, name in libraries)):
+    if (len(set(packages.values())) != 12 or packages.get(0x7f) != ORIGINAL
+            or len(libraries) != 77 or any(packages.get(i) != name for i, name in libraries)):
         raise ValueError('Inconsistent package or library table')
     return packages, libraries
 

@@ -9,14 +9,14 @@ from xml.etree import ElementTree
 
 from manifest import resource_names
 
-LABEL = 0x7f11ada3
+LABEL = 0x7f11ab08
 SHORTCUT = 0x7f150020
 XML = 'res/xml/tiktokf_preferences.xml'
 
 
 def check(ok):
     if not ok:
-        raise ValueError('Unexpected launcher resource table for 48.1.3')
+        raise ValueError('Unexpected launcher resource table for 47.9.3')
 
 
 def chunks(data, start):

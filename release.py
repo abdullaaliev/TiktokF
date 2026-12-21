@@ -12,8 +12,8 @@ from shortcut import LABEL, SHORTCUT, XML
 from build import (APK, BT, CLI, INPUTS, JAVA, PUBLISHER, REPORT, RUNTIME, UNSIGNED,
                    check_tools, digest, plan, require, verify_signature)
 
-OUT = Path('out/TiktokF-v1.3.1-arm64.apk')
-KEYS = Path('.signing')
+OUT = Path('out/TiktokF-v1.3.2-47.9.3-arm64.apk')
+KEYS = Path(os.environ.get('TIKTOKF_SIGNING_DIR', '.signing'))
 KEY = KEYS/'tiktokf.p12'
 PASSFILE = KEYS/'password'
 SIGNER = KEYS/'cert.sha256'
@@ -44,14 +44,15 @@ def check_login_surface(apk):
     with TemporaryDirectory(dir='work') as tmp:
         javac = os.environ.get('JAVAC', str(JAVA.parent/'javac'))
         sp.run([javac,'-encoding','UTF-8','-proc:none','-cp',CLI,'-d',tmp,
-                'tests/AuthSurfaceTest.java'],check=True)
-        sp.run([JAVA,'-Xmx1500m','-XX:ActiveProcessorCount=4','-cp',
-                os.pathsep.join([str(CLI),tmp]),'AuthSurfaceTest',APK,apk],check=True)
+                'tests/AuthSurfaceTest.java','tests/ExtensionApiTest.java'],check=True)
+        run=[JAVA,'-Xmx1500m','-XX:ActiveProcessorCount=4','-cp',os.pathsep.join([str(CLI),tmp])]
+        sp.run([*run,'ExtensionApiTest',apk],check=True)
+        sp.run([*run,'AuthSurfaceTest',APK,apk],check=True)
 
 def validate(apk,overrides):
     sp.run([BT/'zipalign','-c','-P','16','4',apk],check=True)
     metadata = aapt('badging',apk)
-    for required in (f"package: name='{ORIGINAL}'", "versionCode='2024801030'", "versionName='48.1.3'",
+    for required in (f"package: name='{ORIGINAL}'", "versionCode='2024709030'", "versionName='47.9.3'",
                      "application-label-ru:'TiktokF'", "native-code: 'arm64-v8a'"):
         require(required in metadata, required)
     perms = aapt('permissions',apk)
@@ -101,7 +102,7 @@ def validate(apk,overrides):
         require(archive.getinfo('resources.arsc').compress_type == 0,'Compressed resource table')
         table = archive.read('resources.arsc')
         names = resource_names(table)
-        settings = archive.read('classes5.dex')
+        settings = archive.read('classes2.dex')
         prefix = SETTINGS_PROVIDER.removesuffix('1233').encode('ascii')
         require(prefix+b'${APP_ID}\0' in settings and prefix+b'\0' in settings, 'Wrong settings authority')
         require(b'dev.tiktokf.android.fold.settings' not in settings, 'Unexpected settings redirection')
@@ -133,14 +134,16 @@ def main():
         require(digest(name)==value,name)
     profile,_,overrides = plan()
     version = re.search(r'String VERSION = "([0-9.]+)"', Path('ui/ReleaseInfo.java').read_text()).group(1)
-    require(OUT.name == f'TiktokF-v{version}-arm64.apk', 'Update checker version differs from output')
+    require(OUT.name == f'TiktokF-v{version}-47.9.3-arm64.apk', 'Update checker version differs from output')
     report = json.loads(REPORT.read_text())
-    require(report['packageName']=='com.zhiliaoapp.musically' and report['packageVersion']=='48.1.3','Wrong base')
+    require(report['packageName']=='com.zhiliaoapp.musically' and report['packageVersion']=='47.9.3','Wrong base')
     require(Path(report['outputPath']).resolve()==UNSIGNED.resolve(), 'Report mismatch')
     require(report['success'] and not report['failedPatches'] and
             sorted(report['appliedPatches'])==sorted(profile),'Patches differ')
     require(report['stepResults'] and all(s['success'] for s in report['stepResults']), 'Patch error')
     sp.run([BT/'zipalign','-c','-P','16','4',UNSIGNED],check=True)
+    if os.environ.get("TIKTOKF_SIGNING_DIR"):
+        require(KEY.is_file() and SIGNER.is_file() and PASSFILE.is_file(), "Restore the existing signing files")
     ensure_key()
     temp = Path('work/candidate.apk')
     sp.run([BT/'apksigner','sign','--ks',KEY,'--ks-key-alias',ALIAS,'--ks-pass','file:'+str(PASSFILE),

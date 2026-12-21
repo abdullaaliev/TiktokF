@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Compile-only declarations for Metra 0.11.0. These classes never enter the application.
+// Compile-only declarations for HushFeed 0.85.0. These classes never enter the application.
 package app.morphe.extension.tiktok.download;
 import android.content.Context;
 import android.net.Uri;

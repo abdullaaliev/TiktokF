@@ -10,8 +10,8 @@ from build import CLI, INPUTS, MPP, ROOT, digest
 
 FILES = {
     CLI: 'https://github.com/MorpheApp/morphe-desktop/releases/download/v2.8.0/morphe-desktop-2.8.0-all.jar',
-    MPP: 'https://github.com/icysymmetra/tiktok-patches-for-morphe/releases/download/v0.11.0/patches-0.11.0.mpp',
-    Path('input/sources.zip'): 'https://codeload.github.com/icysymmetra/tiktok-patches-for-morphe/zip/refs/tags/v0.11.0',
+    MPP: 'https://github.com/SysAdminDoc/HushFeed/releases/download/v0.85.0/patches-0.85.0.mpp',
+    Path('input/sources.zip'): 'https://codeload.github.com/SysAdminDoc/HushFeed/zip/refs/tags/v0.85.0',
 }
 MAX_BYTES = 100 * 1024 * 1024
 

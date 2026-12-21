@@ -7,9 +7,9 @@ enum PauseMode {
     PAUSED("дополнения на паузе","Вернуть дополнения"),
     WILL_PAUSE("пауза после перезапуска","Применить паузу"),
     WILL_RESUME("включение после перезапуска","Включить дополнения"),
-    RECOVERY("защитная пауза Metra",null),
+    RECOVERY("защитная пауза HushFeed",null),
     LOCKED("пауза недоступна из-за лимита времени",null),
-    UNAVAILABLE("настройки Metra недоступны",null);
+    UNAVAILABLE("настройки HushFeed недоступны",null);
 
     final String status,button;
     PauseMode(String status,String button){this.status=status;this.button=button;}

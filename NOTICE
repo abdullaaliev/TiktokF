@@ -1,3 +1,12 @@
+TiktokF 1.3.2 for TikTok 47.9.3
+================================
+
+This test branch uses HushFeed v0.85.0 for the Android extension and patches.
+Source code is available at https://github.com/SysAdminDoc/HushFeed/tree/v0.85.0
+Local changes adapt the TiktokF interface and build checks to that version.
+The inherited notices for the project's earlier Metra builds and the upstream
+projects are retained below.
+
 Metra NOTICE
 ============
 

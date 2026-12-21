@@ -1,4 +1,4 @@
-"""Build the Android download panel against compile-only APIs and link to Metra."""
+"""Build the Android download panel against compile-only APIs and link to HushFeed."""
 import os
 import re
 from pathlib import Path
@@ -18,7 +18,7 @@ OLD_PROFILES = ('assets/art-profile/baseline.prof','assets/dexopt/baseline.prof'
 
 def integrate(root: Path, apk: Path, sdk: Path, tools: Path, java: Path, cli: Path):
     # The patcher and app run in different VMs. The compile-only declarations must
-    # never go into the Android DEX or shadow Metra's implementation.
+    # never go into the Android DEX or shadow HushFeed's implementation.
     javac = os.environ.get('JAVAC', str(java.parent / 'javac'))
     android = sdk / 'platforms/android-36/android.jar'
     source = root / 'ui'
@@ -49,16 +49,19 @@ def integrate(root: Path, apk: Path, sdk: Path, tools: Path, java: Path, cli: Pa
             extra = f'classes{len(files)+1}.dex'
             data = z.read(extension)
             if b'Lapp/morphe/extension/tiktok/inbox/AutoStreakReceiver;\0' not in data:
-                raise RuntimeError('Missing Metra extension in the final DEX')
-            (tmp/'metra.dex').write_bytes(data)
+                raise RuntimeError('Missing HushFeed extension in the final DEX')
+            (tmp/'hushfeed.dex').write_bytes(data)
             if XML in z.NameToInfo:
                 raise ValueError('Unexpected pre-existing shortcut XML')
             (tmp/'AndroidManifest.xml').write_bytes(with_settings_screen(z.read('AndroidManifest.xml'),SHORTCUT))
-            (tmp/'resources.arsc').write_bytes(with_shortcut(z.read('resources.arsc'),source/'icon'))
+            merged = z.read('resources.arsc')
+            (tmp/'resources.arsc').write_bytes(with_shortcut(merged,source/'icon'))
+            # Keep only the pre-shortcut table for the optional local regression test.
+            (root/'checks/merged-47.9.3.arsc').write_bytes(merged)
         with ZipFile(tmp/'ui.zip') as ui:
             (tmp/extra).write_bytes(ui.read('classes.dex'))
         sp.run([java,'-cp',os.pathsep.join(map(str,[cli, host])),'Connect',
-                tmp/'metra.dex',tmp/extension],check=True)
+                tmp/'hushfeed.dex',tmp/extension],check=True)
         archive=tmp/'merged.apk'
         shutil.copyfile(apk,archive)
         sp.run(['zip','-dq',archive,*OLD_PROFILES],cwd=tmp,check=True)

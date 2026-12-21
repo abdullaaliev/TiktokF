@@ -37,7 +37,7 @@ public final class VersionActivity extends Activity {
     private AlertDialog prompt;
     private PauseMode mode=PauseMode.UNAVAILABLE;
     private boolean inspecting;
-    private final String appVersion="TiktokF "+ReleaseInfo.VERSION;
+    private final String appVersion="TiktokF "+ReleaseInfo.VERSION+" · Тест 47.9.3";
 
     private int dp(int n) {return Math.round(getResources().getDisplayMetrics().density*n);}
     private static LinearLayout.LayoutParams row() {return new LinearLayout.LayoutParams(MATCH,WRAP);}
@@ -150,7 +150,7 @@ public final class VersionActivity extends Activity {
             },"TiktokF device check").start();
         });
         line(content,"Только данные устройства и сведения Android о сбоях за сутки. Пароли, коды и переписка в отчёт не попадают.",13,hint,10,false);
-        action(content,"Открыть настройки Metra",v->openMetra());
+        action(content,"Открыть настройки HushFeed",v->openHushFeed());
         setContentView(scroll);
     }
 
@@ -172,12 +172,12 @@ public final class VersionActivity extends Activity {
 
     private void refreshMode(){
         mode=ExtensionMode.read(this);
-        modeTitle.setText("Metra  ·  "+mode.status);
+        modeTitle.setText("HushFeed  ·  "+mode.status);
         String text;
         if (mode==PauseMode.RECOVERY)
-            text="Metra включила защитный режим. Состояние можно посмотреть в настройках Metra.";
+            text="HushFeed включил защитный режим. Состояние можно посмотреть в настройках HushFeed.";
         else if (mode==PauseMode.UNAVAILABLE)
-            text="Откройте настройки Metra и проверьте состояние дополнений.";
+            text="Откройте настройки HushFeed и проверьте состояние дополнений.";
         else if (mode==PauseMode.LOCKED)
             text="Пока действует ограничение времени, приостановить дополнения здесь нельзя.";
         else if (mode.pending())
@@ -185,7 +185,7 @@ public final class VersionActivity extends Activity {
         else if (mode==PauseMode.PAUSED)
             text="Настройки сохранены. Вернуть функции ленты можно после проверки экрана.";
         else
-            text="При белом экране можно перезапустить TiktokF с паузой функций Metra. Ваши настройки сохранятся.";
+            text="При белом экране можно перезапустить TiktokF с паузой функций HushFeed. Ваши настройки сохранятся.";
         modeNote.setText(text);
         toggle.setText(mode.button);
         toggle.setVisibility(mode.button==null ? View.GONE : View.VISIBLE);
@@ -198,7 +198,7 @@ public final class VersionActivity extends Activity {
         if (!requested.accepts(ExtensionMode.read(this))) {refreshMode();return;}
         String message=requested.targetPaused()
                 ? "После перезапуска часть функций, в том числе автолистание и огоньки, будет на паузе. Вернуть их можно здесь же."
-                : "После перезапуска Metra применит ваши сохранённые настройки.";
+                : "После перезапуска HushFeed применит ваши сохранённые настройки.";
         prompt=new AlertDialog.Builder(this)
             .setTitle(requested.targetPaused()?"Приостановить дополнения?":"Вернуть дополнения?")
             .setMessage(message+"\n\nСначала сохраните черновики и завершите загрузки. Открытые окна закроются.")
@@ -216,16 +216,16 @@ public final class VersionActivity extends Activity {
     }
 
     private void failedMode(){
-        Toast.makeText(this,"Режим не изменён. Проверьте настройки Metra.",Toast.LENGTH_LONG).show();
+        Toast.makeText(this,"Режим не изменён. Проверьте настройки HushFeed.",Toast.LENGTH_LONG).show();
     }
 
-    private void openMetra() {
+    private void openHushFeed() {
         Intent link=new Intent("morphe_settings").setClassName(this,
                 "com.bytedance.ies.ugc.aweme.commercialize.compliance.personalization.AdPersonalizationActivity")
                 .putExtra("morphe",true);
         try {startActivity(link);}
         catch (RuntimeException unavailable) {
-            Toast.makeText(this,"Откройте Metra из настроек TikTok",Toast.LENGTH_LONG).show();
+            Toast.makeText(this,"Откройте HushFeed из настроек TikTok",Toast.LENGTH_LONG).show();
         }
     }
 
@@ -253,7 +253,7 @@ public final class VersionActivity extends Activity {
         }
         return appVersion+"  ·  Android "+Build.VERSION.RELEASE+" (API "+Build.VERSION.SDK_INT+")\nПакет  ·  "+getPackageName()+"\nСеть  ·  "+network+
                 "\nНастройки TiktokF  ·  "+provider+"\nПодмена SIM и региона  ·  отключена"+
-                "\nMetra  ·  "+modeStatus+"\nСбои за сутки  ·  "+exit;
+                "\nHushFeed  ·  "+modeStatus+"\nСбои за сутки  ·  "+exit;
     }
 
     @android.annotation.TargetApi(30)

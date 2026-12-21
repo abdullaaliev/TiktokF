@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 import java.util.zip.ZipFile;
 
 /**
- * Regression check for the pinned 48.1.3 pair. DEX numbers and indices can move.
+ * Regression check for the pinned 47.9.3 pair. DEX numbers and indices can move.
  * Compare each selected class as one deterministic DEX. This is intentionally a
  * name-based sample, not a proof about obfuscated code or server acceptance.
  * Never print bytecode, device identifiers, or account details.
@@ -118,8 +118,8 @@ public final class AuthSurfaceTest {
         System.out.printf("Login classes %d, methods %d. Web classes %d, methods %d.%n"
                 + "Changed or added %d, absent %d, ARM64 libraries %d, direct optional references %d%n",
                 selected,methods,webClasses,webMethods,changed,classes.size(),compared,localOverrides);
-        if (!libraries.isEmpty() || compared!=295 || !classes.isEmpty() || changed!=0 ||
-                selected!=1452 || methods!=8147 || webClasses!=340 || webMethods!=1729 || localOverrides!=0) {
+        if (!libraries.isEmpty() || compared!=297 || !classes.isEmpty() || changed!=0 ||
+                selected!=1432 || methods!=8139 || webClasses!=339 || webMethods!=1723 || localOverrides!=0) {
             throw new IllegalStateException("Review the build profile and baseline");
         }
     }

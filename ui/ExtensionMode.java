@@ -10,7 +10,7 @@ import app.morphe.extension.tiktok.settings.Settings;
 import app.morphe.extension.tiktok.wellbeing.SessionBudget;
 
 /** Expose the mod's existing pause switch before the feed is available. The switch
- * is read by Metra at process startup. No application or account data is reset. */
+ * is read by HushFeed at process startup. No application or account data is reset. */
 final class ExtensionMode {
     private ExtensionMode() {}
 
@@ -24,7 +24,7 @@ final class ExtensionMode {
             HushfeedPause.Reason reason=HushfeedPause.reason();
             boolean automatic=reason==HushfeedPause.Reason.CRASH_LOOP ||
                     reason==HushfeedPause.Reason.MARKER_FILE || BaseSettings.SAFE_MODE.savedValue();
-            // Match Metra's built-in pause preference. Its independent recovery
+            // Match HushFeed's built-in pause preference. Its independent recovery
             // mode, screen-time restrictions and application lock stay intact.
             boolean restricted=SessionBudget.lockedToday()
                     || Settings.SESSION_BUDGET_WAIT_TO_LOOSEN.savedValue();

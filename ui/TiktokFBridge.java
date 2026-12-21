@@ -40,13 +40,11 @@ public final class TiktokFBridge {
     }
 
     public static void onContextReady(Context context) {
-        MediaCache.reconcileAsync(context);
         if (context!=null && Build.VERSION.SDK_INT>=25 && Utils.isMainProcess())
             MAIN.post(()->Updates.beforeHome(context));
     }
 
     public static void onHome(Context context) {
-        app.morphe.extension.tiktok.navigation.HomeTabSettingsShortcut.install(context);
         if (context instanceof Activity) Updates.onHome((Activity) context);
     }
 

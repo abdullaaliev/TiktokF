@@ -1,4 +1,4 @@
-"""Compile replacement launcher art for the pinned 48.1.3 resource table."""
+"""Compile replacement launcher art for the pinned 47.9.3 resource table."""
 from pathlib import Path
 import subprocess as sp
 from zipfile import ZipFile
@@ -17,8 +17,8 @@ def compile_icon(root: Path, tmp: Path, sdk: Path, tools: Path) -> list[str]:
     # Keep the original adaptive wrapper and resource IDs. Both vectors are
     # self-contained, so no reference to the temporary resource table survives.
     replacements = {
-        'res/a/apd.xml': 'res/drawable/fold_background.xml',
-        'res/a/ape.xml': 'res/drawable/fold_foreground.xml',
+        'res/a/apn.xml': 'res/drawable/fold_background.xml',
+        'res/a/apo.xml': 'res/drawable/fold_foreground.xml',
         'res/ap/a.png': 'res/mipmap-mdpi-v4/fold.png',
         'res/am/b.png': 'res/mipmap-hdpi-v4/fold.png',
         'res/an/b.png': 'res/mipmap-xhdpi-v4/fold.png',

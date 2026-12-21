@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 
 /** Only the project's numbered production releases are valid destinations. */
 final class ReleaseInfo {
-    static final String VERSION = "1.3.1";
+    static final String VERSION = "1.3.2";
     static final String FEED = "https://raw.githubusercontent.com/abdullaaliev/TiktokF/main/update-replacement.json";
     static final String PACKAGE = "com.zhiliaoapp.musically";
     static boolean accepts(String installed, String published) {

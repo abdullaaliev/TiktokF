@@ -9,8 +9,8 @@ from manifest import ORIGINAL, VERSION_ACTIVITY, resource_names, with_settings_s
 from shortcut import LABEL, SHORTCUT, XML, append_pool, with_shortcut
 
 NONE = 0xffffffff
-BASE = Path('input/TikTok-48.1.3.apk')
-PREVIOUS = Path('out/TiktokF-v1.3.0-arm64.apk')
+BASE = Path('input/TikTok-47.9.3.apk')
+PREVIOUS = Path('checks/merged-47.9.3.arsc')
 
 
 def example(package=ORIGINAL, applications=1, exported=0x01010010):
@@ -146,8 +146,7 @@ class ManifestTest(unittest.TestCase):
 
     @unittest.skipUnless(PREVIOUS.is_file(), 'optional merged file missing')
     def test_shortcut_resources_are_additive(self):
-        with ZipFile(PREVIOUS) as apk:
-            original = apk.read('resources.arsc')
+        original = PREVIOUS.read_bytes()
         source = Path('ui/icon')
         result = with_shortcut(original,source)
         self.assertEqual(resource_names(original),resource_names(result))
@@ -165,7 +164,7 @@ class ManifestTest(unittest.TestCase):
             self.assert_only_private_activity(apk.read('AndroidManifest.xml'))
             raw = apk.read('resources.arsc')
         packages, links = resource_names(raw)
-        self.assertEqual((len(packages), len(links)), (13, 90))
+        self.assertEqual((len(packages), len(links)), (12, 77))
         self.assertEqual(packages[0x7f], ORIGINAL)
         wrong = raw.replace(ORIGINAL.encode('utf-16le'), ('x'+ORIGINAL[1:]).encode('utf-16le'))
         with self.assertRaises(ValueError):

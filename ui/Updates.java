@@ -96,7 +96,7 @@ final class Updates {
     }
 
     /**
-     * Metra persists non-default values across APK upgrades. These four patches'
+     * HushFeed persists non-default values across APK upgrades. These four patches'
      * settings are retired. Leave every other setting and all account stores alone.
      * No code in the new profile intercepts the device's region or SIM information.
      */

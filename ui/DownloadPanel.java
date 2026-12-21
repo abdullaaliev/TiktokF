@@ -49,7 +49,7 @@ public final class DownloadPanel {
             final View.OnLayoutChangeListener resize=(v,l,t,r,b,ol,ot,or,ob)->button.post(()->anchor(button));
             View parent;
             boolean covered;
-            // In 48.1.3 the feed can be preloaded behind the onboarding form.
+            // In 47.9.3 the feed can be preloaded behind the onboarding form.
             // Look at the presence of the two static labels only, never at the input.
             final ViewTreeObserver.OnGlobalLayoutListener guard=()->{
                 View root=button.getRootView();
