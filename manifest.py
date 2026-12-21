@@ -1,32 +1,15 @@
-"""Use a separate Android application ID. Keep Java class names and package queries intact."""
-from struct import pack, pack_into, unpack_from
+"""Keep the base Android identity and add one private launcher settings screen."""
+from struct import pack, unpack_from
 
 ORIGINAL = 'com.zhiliaoapp.musically'
-APP_ID = 'dev.tiktokf.android.fold'
-SETTINGS_PROVIDER = APP_ID+'.settings1233'
+SETTINGS_PROVIDER = 'com.ss.android.common.multiprocess.SHARE_PROVIDER_AUTHORITY1233'
 VERSION_ACTIVITY = 'app.morphe.extension.tiktok.download.VersionActivity'
-EXTERNAL_IDS = {
-    'com.ss.android.common.multiprocess.SHARE_PROVIDER_AUTHORITY1233': SETTINGS_PROVIDER,
-    'com.facebook.app.FacebookContentProvider597615686992125': APP_ID+'.facebookcontent',
-}
 
 
-def local_name(name):
-    if name.startswith(ORIGINAL+'.'):
-        return APP_ID+name[len(ORIGINAL):]
-    return EXTERNAL_IDS.get(name, name)
-
-
-def resource_namespace(data, source=ORIGINAL, target=APP_ID):
-    """Relabel ResTable_package and ResTable_lib_entry names, never the string pools.
-
-    The native login toolbar resolves IDs by name against Context.getPackageName().
-    Preserve resource IDs, file paths, class names and inter-module references.
-    The supported APK bundles one base package and twelve feature packages.
-    """
+def resource_names(data):
+    """Read the base and split package names without rewriting the table."""
     if len(data) < 12 or unpack_from('<HHII', data) != (2, 12, len(data), 13):
         raise ValueError('Unexpected resource table')
-    output = bytearray(data)
     packages, libraries = {}, []
 
     def chunks(pos, end):
@@ -39,14 +22,10 @@ def resource_namespace(data, source=ORIGINAL, target=APP_ID):
             yield kind, pos, header, pos+size
             pos += size
 
-    def rename(pos):
+    def package_name(pos):
         name = data[pos:pos+256].decode('utf-16le').rstrip('\0')
-        if '\0' in name or not (name == source or name.startswith(source+'.df_')):
+        if '\0' in name or not (name == ORIGINAL or name.startswith(ORIGINAL+'.df_')):
             raise ValueError('Unexpected resource package name')
-        new = (target+name[len(source):]).encode('utf-16le')
-        if len(new) > 254:
-            raise ValueError('Resource package name too long')
-        output[pos:pos+256] = new.ljust(256, b'\0')
         return name
 
     for kind, pos, header, end in chunks(12, len(data)):
@@ -57,22 +36,22 @@ def resource_namespace(data, source=ORIGINAL, target=APP_ID):
         ident, = unpack_from('<I', data, pos+8)
         if ident in packages:
             raise ValueError('Duplicate resource package ID')
-        packages[ident] = rename(pos+12)
+        packages[ident] = package_name(pos+12)
         for nested, start, size, limit in chunks(pos+header, end):
             if nested != 0x0203:
                 continue
             if size != 12 or limit-start-size != unpack_from('<I', data, start+8)[0]*260:
                 raise ValueError('Invalid library table')
             for entry in range(start+size, limit, 260):
-                libraries.append((unpack_from('<I', data, entry)[0], rename(entry+4)))
-    if (len(set(packages.values())) != 13 or packages.get(0x7f) != source
+                libraries.append((unpack_from('<I', data, entry)[0], package_name(entry+4)))
+    if (len(set(packages.values())) != 13 or packages.get(0x7f) != ORIGINAL
             or len(libraries) != 90 or any(packages.get(i) != name for i, name in libraries)):
         raise ValueError('Inconsistent package or library table')
-    return bytes(output)
+    return packages, libraries
 
 
-def standalone(data):
-    """Append strings to the pinned AXML pool, then update only selected attribute references."""
+def with_settings_screen(data):
+    """Insert one activity before the application end tag, keeping all existing AXML nodes intact."""
     kind, hdr, total, pool, ph, size, count, styles, flags, start, style_pos = unpack_from('<HHIHHIIIIII', data)
     if (kind,hdr,total,pool,ph,styles,flags,start,style_pos) != (3,8,len(data),1,28,0,0,28+4*count,0):
         raise ValueError('Expected an unstyled UTF-16 Android XML string pool')
@@ -120,7 +99,10 @@ def standalone(data):
                 + attributes + pack('<HHIIIII',0x103,16,24,0,none,none,activity))
 
     insert_at = None
-    stack, authorities, permissions = [], [], []
+    stack = []
+    package = None
+    if VERSION_ACTIVITY.encode("utf-16le") in strings:
+        raise ValueError("Settings screen already declared")
     pos = 0
     while pos < len(nodes):
         tag, header, length = unpack_from('<HHI',nodes,pos)
@@ -131,31 +113,21 @@ def standalone(data):
             ei, first, stride, attrs = unpack_from('<IHHH',nodes,ext+4)
             element = read(ei)
             stack.append(element)
-            for i in range(attrs):
-                p = ext+first+i*stride
-                key, raw, value_type, value = unpack_from('<II3xBI',nodes,p+4)
-                if value_type != 3:  # TYPE_STRING
-                    continue
-                attr, old = read(key), read(value)
-                new = old
-                if element == 'manifest' and attr == 'package' and old == ORIGINAL:
-                    new = APP_ID
-                elif stack == ['manifest','application','provider'] and attr == 'authorities':
-                    names = [local_name(part) for part in old.split(';')]
-                    authorities.extend(names)
-                    new = ';'.join(names)
-                elif attr in ('readPermission','writePermission','permission','taskAffinity') or (
-                        attr == 'name' and element in ('permission','uses-permission','category','action')):
-                    new = APP_ID if old == ORIGINAL else local_name(old)
-                    if element == 'permission':
-                        permissions.append(new)
-                if new != old:
-                    if raw != 0xffffffff:
-                        if read(raw) != old:
-                            raise ValueError('Unexpected raw attribute')
-                        pack_into('<I',nodes,p+8,add(new))
-                    pack_into('<I',nodes,p+16,add(new))
+            if stack == ['manifest']:
+                if stride < 20 or ext+first+attrs*stride > pos+length:
+                    raise ValueError('Invalid manifest attributes')
+                for i in range(attrs):
+                    p = ext+first+i*stride
+                    key, raw, value_type, value = unpack_from('<II3xBI',nodes,p+4)
+                    if read(key) == 'package':
+                        if package is not None or value_type != 3:
+                            raise ValueError('Invalid package name')
+                        package = read(value)
+                        if raw != 0xffffffff and read(raw) != package:
+                            raise ValueError('Mismatched package name')
         elif tag == 0x103:
+            if not stack or stack[-1] != read(unpack_from('<I',nodes,pos+header+4)[0]):
+                raise ValueError('Unbalanced XML element')
             if stack == ['manifest', 'application']:
                 if insert_at is not None:
                     raise ValueError('Duplicate application')
@@ -163,9 +135,8 @@ def standalone(data):
             stack.pop()
         pos += length
 
-    if (stack or APP_ID not in added or len(set(authorities)) != 22 or len(set(permissions)) != 6
-            or any(not v.startswith(APP_ID+'.') for v in authorities+permissions)):
-        raise ValueError('Unexpected provider or permission layout')
+    if stack or package != ORIGINAL or pos != len(nodes):
+        raise ValueError('Expected the original global Android manifest')
     if insert_at is None:
         raise ValueError('Missing application')
     nodes[insert_at:insert_at] = settings_screen()

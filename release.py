@@ -7,11 +7,11 @@ from pathlib import Path
 import subprocess as sp
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
-from standalone import APP_ID, ORIGINAL, SETTINGS_PROVIDER, VERSION_ACTIVITY, resource_namespace
+from manifest import ORIGINAL, SETTINGS_PROVIDER, VERSION_ACTIVITY, resource_names
 from build import (APK, BT, CLI, INPUTS, JAVA, PUBLISHER, REPORT, RUNTIME, UNSIGNED,
                    check_tools, digest, plan, require, verify_signature)
 
-OUT = Path('out/TiktokF-v1.2.1-arm64.apk')
+OUT = Path('out/TiktokF-v1.3.0-arm64.apk')
 KEYS = Path('.signing')
 KEY = KEYS/'tiktokf.p12'
 PASSFILE = KEYS/'password'
@@ -50,12 +50,12 @@ def check_login_surface(apk):
 def validate(apk,overrides):
     sp.run([BT/'zipalign','-c','-P','16','4',apk],check=True)
     metadata = aapt('badging',apk)
-    for required in (f"package: name='{APP_ID}'", "versionCode='2024801030'", "versionName='48.1.3'",
+    for required in (f"package: name='{ORIGINAL}'", "versionCode='2024801030'", "versionName='48.1.3'",
                      "application-label-ru:'TiktokF'", "native-code: 'arm64-v8a'"):
         require(required in metadata, required)
     perms = aapt('permissions',apk)
-    require(perms.count('permission: '+APP_ID+'.') == 6 and ORIGINAL not in perms, 'Permission namespace')
-    normalized = set(perms.replace(APP_ID,ORIGINAL).splitlines())
+    require(perms.count('permission: '+ORIGINAL+'.') == 6, 'Permission namespace')
+    normalized = set(perms.splitlines())
     baseline = set(aapt('permissions',APK).splitlines())
     require(baseline <= normalized, 'Missing original permissions')
     extra = normalized - baseline
@@ -66,7 +66,11 @@ def validate(apk,overrides):
     app = manifest.split('E: application (',1)[1]
     ids = [name for group in re.findall(r'android:authorities\(0x[0-9a-f]+\)="([^"]+)"',app)
            for name in group.split(';')]
-    require(len(ids)==len(set(ids))==22 and all(i.startswith(APP_ID+'.') for i in ids),'Provider namespace')
+    base = aapt('xmltree',APK,'--file','AndroidManifest.xml').split('E: application (',1)[1]
+    expected_ids = [name for group in re.findall(r'android:authorities\(0x[0-9a-f]+\)="([^"]+)"',base)
+                    for name in group.split(';')]
+    require(len(ids)==len(set(ids))==22 and sorted(ids)==sorted(expected_ids),'Provider namespace')
+    require('dev.tiktokf.android.fold' not in manifest, 'Unexpected separate-install ID')
     require(SETTINGS_PROVIDER in ids, 'Missing settings provider')
     require(ORIGINAL+'.openauthorize.AwemeAuthorizedActivity' in app, 'Original activity class')
     screen = app.split('"' + VERSION_ACTIVITY + '" (Raw: ',1)
@@ -81,13 +85,16 @@ def validate(apk,overrides):
         require(archive.testzip() is None,'Corrupted APK')
         require(archive.getinfo('resources.arsc').compress_type == 0,'Compressed resource table')
         table = archive.read('resources.arsc')
-        restored = resource_namespace(table, APP_ID, ORIGINAL)
-        require(resource_namespace(restored) == table, 'Unexpected resource namespace')
+        names = resource_names(table)
         settings = archive.read('classes5.dex')
         prefix = SETTINGS_PROVIDER.removesuffix('1233').encode('ascii')
         require(prefix+b'${APP_ID}\0' in settings and prefix+b'\0' in settings, 'Wrong settings authority')
-        require(b'com.ss.android.common.multiprocess.SHARE_PROVIDER_AUTHORITY' not in settings,
-                'Shared settings still address the store application')
+        require(b'dev.tiktokf.android.fold.settings' not in settings, 'Unexpected settings redirection')
+        last_dex = max((n for n in archive.namelist() if re.fullmatch(r'classes[0-9]+[.]dex',n)),
+                       key=lambda n:int(n[7:-4]))
+        ui = archive.read(last_dex)
+        require(SETTINGS_PROVIDER.encode('ascii') in ui and b'main/update-replacement.json' in ui,
+                'Settings screen must address the replacement build')
         require(json.loads(archive.read('assets/hushfeed-defaults-v1.json')) == overrides,'Unexpected defaults')
         require(all(not name.startswith('lib/') or name.startswith('lib/arm64-v8a/') for name in archive.namelist()),'ABI')
         # TikTok already packages two Google libraries' certificate stores.
@@ -96,6 +103,7 @@ def validate(apk,overrides):
             return sorted((entry.filename,z.read(entry)) for entry in z.infolist()
                           if entry.filename.lower().endswith(('.p12','.jks','.keystore')))
         with ZipFile(APK) as original:
+            require(names==resource_names(original.read('resources.arsc')), 'Changed resource package names')
             require(stores(archive)==stores(original),'Added or changed a key store')
     check_login_surface(apk)
     return sorted(extra)
@@ -125,12 +133,13 @@ def main():
     cert = verify_signature(temp,'checks/signed.txt')
     require(cert == SIGNER.read_text().strip() and cert!=PUBLISHER,'Wrong signer')
     new_perms = validate(temp,overrides)
-    details = {'file':OUT.name,'package':APP_ID,'version':version,'bytes':temp.stat().st_size,'sha256':digest(temp),
+    details = {'file':OUT.name,'package':ORIGINAL,'version':version,'bytes':temp.stat().st_size,'sha256':digest(temp),
                'signer_sha256':cert,'original_signer_sha256':PUBLISHER,
                'base_sha256':INPUTS[APK],'patches':report['appliedPatches'],'defaults_changed':overrides,
                'new_permissions':new_perms,'alignment_16kb':True,'messages_on_install':False}
     temp.replace(OUT)
     (OUT.parent/'verification.json').write_text(json.dumps(details,indent=2,ensure_ascii=False)+'\n')
+    (OUT.parent/(OUT.name+'.sha256')).write_text(details['sha256']+'  '+OUT.name+'\n')
     print(OUT,details['bytes'],details['sha256'])
 if __name__=='__main__':
     main()

@@ -163,6 +163,7 @@ final class Updates {
                 String version=json.getString("version");
                 String notes=json.optString("summary","").trim();
                 if (json.getInt("schema")!=1 || !ReleaseInfo.valid(version)
+                        || !ReleaseInfo.accepts(app.getPackageName(),json.optString("package",""))
                         || notes.length()>240 || notes.matches("(?s).*[\\p{Cc}\\p{Cf}].*"))
                     throw new IOException("Invalid update metadata");
                 MAIN.post(()->complete(app,version,notes));

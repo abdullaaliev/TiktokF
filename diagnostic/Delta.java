@@ -17,7 +17,7 @@ final class Delta {
         Base(String v,long s,String h){version=v;size=s;hash=h;}
     }
     private static final Base[] BASES={
-        new Base("1.2.0",399408028L,"dd9a2668394e44fb9092f523290788c17271c8c261d1caa68e164588a9e79867")
+        new Base("1.2.1",388094699L,"c7899e2c4a559207df6f7bd4a7f947c60932756657e4b456d9451ef8e7ff9563")
     };
     static boolean supported(long size) {
         for(Base base:BASES) if(base.size==size)return true;

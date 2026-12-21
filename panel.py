@@ -7,7 +7,7 @@ import subprocess as sp
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 from icon import compile_icon
-from standalone import SETTINGS_PROVIDER, resource_namespace, standalone
+from manifest import resource_names, with_settings_screen
 
 # These precompiled ART hints refer to the unmodified DEX checksums and method tables.
 # The device can compile the final APK using its own runtime profile.
@@ -27,7 +27,7 @@ def integrate(root: Path, apk: Path, sdk: Path, tools: Path, java: Path, cli: Pa
         for directory in (host, api, app):
             directory.mkdir()
         compiler = [javac, '-encoding', 'UTF-8', '-proc:none']
-        sp.run([*compiler, '-cp', cli, '-d', host, source/'Connect.java',source/'LocalSettings.java'], check=True)
+        sp.run([*compiler, '-cp', cli, '-d', host, source/'Connect.java'], check=True)
         sp.run([*compiler, '--release','8','-cp',android,'-d',api,*sorted((source/'api').glob('*.java'))],check=True)
         sp.run([*compiler, '--release','8','-cp',os.pathsep.join(map(str,[android,api])),
                 '-d',app,source/'DownloadPanel.java',source/'TiktokFBridge.java',
@@ -49,24 +49,25 @@ def integrate(root: Path, apk: Path, sdk: Path, tools: Path, java: Path, cli: Pa
             if b'Lapp/morphe/extension/tiktok/inbox/AutoStreakReceiver;\0' not in data:
                 raise RuntimeError('Missing Metra extension in the final DEX')
             (tmp/'metra.dex').write_bytes(data)
-            (tmp/'providers.dex').write_bytes(z.read('classes5.dex'))
-            (tmp/'AndroidManifest.xml').write_bytes(standalone(z.read('AndroidManifest.xml')))
-            (tmp/'resources.arsc').write_bytes(resource_namespace(z.read('resources.arsc')))
+            (tmp/'AndroidManifest.xml').write_bytes(with_settings_screen(z.read('AndroidManifest.xml')))
+            resource_names(z.read('resources.arsc'))
         with ZipFile(tmp/'ui.zip') as ui:
             (tmp/extra).write_bytes(ui.read('classes.dex'))
         sp.run([java,'-cp',os.pathsep.join(map(str,[cli, host])),'Connect',
                 tmp/'metra.dex',tmp/extension],check=True)
-        sp.run([java,'-cp',os.pathsep.join(map(str,[cli,host])),'LocalSettings',
-                tmp/'providers.dex',tmp/'classes5.dex',SETTINGS_PROVIDER],check=True)
         archive=tmp/'merged.apk'
         shutil.copyfile(apk,archive)
         sp.run(['zip','-dq',archive,*OLD_PROFILES],cwd=tmp,check=True)
-        changed = ['classes5.dex',extension,extra,'AndroidManifest.xml',
+        changed = [extension,extra,'AndroidManifest.xml',
                    *compile_icon(root,tmp,sdk,tools)]
         sp.run(['zip','-q',archive,*changed],cwd=tmp,check=True)
-        sp.run(['zip','-0q',archive,'resources.arsc'],cwd=tmp,check=True)
-        changed.append('resources.arsc')
         aligned=tmp/'aligned.apk'
+        # aapt requires resources.arsc to remain uncompressed on modern Android.
+        with ZipFile(archive) as rebuilt:
+            if rebuilt.getinfo('resources.arsc').compress_type != 0:
+                (tmp/'resources.arsc').write_bytes(rebuilt.read('resources.arsc'))
+        if (tmp/'resources.arsc').exists():
+            sp.run(['zip','-0q',archive,'resources.arsc'],cwd=tmp,check=True)
         sp.run([tools/'zipalign','-P','16','4',archive,aligned],check=True)
         with ZipFile(apk) as old, ZipFile(aligned) as new:
             if new.getinfo('resources.arsc').compress_type != 0:

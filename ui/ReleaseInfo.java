@@ -9,8 +9,12 @@ import java.util.regex.Pattern;
 
 /** Only the project's numbered production releases are valid destinations. */
 final class ReleaseInfo {
-    static final String VERSION = "1.2.1";
-    static final String FEED = "https://raw.githubusercontent.com/abdullaaliev/TiktokF/main/update.json";
+    static final String VERSION = "1.3.0";
+    static final String FEED = "https://raw.githubusercontent.com/abdullaaliev/TiktokF/main/update-replacement.json";
+    static final String PACKAGE = "com.zhiliaoapp.musically";
+    static boolean accepts(String installed, String published) {
+        return PACKAGE.equals(installed) && PACKAGE.equals(published);
+    }
     private static final String RELEASES = "https://github.com/abdullaaliev/TiktokF-releases/releases/tag/v";
     private static final Pattern VERSION_FORMAT = Pattern.compile(
             "(?:0|[1-9][0-9]{0,4})(?:[.](?:0|[1-9][0-9]{0,4})){2}");

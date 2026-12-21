@@ -1,8 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="dev.tiktokf.check" android:versionCode="5" android:versionName="1.4">
+    package="dev.tiktokf.check" android:versionCode="6" android:versionName="1.5">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
-    <queries><package android:name="dev.tiktokf.android.fold"/></queries>
+    <queries>
+        <package android:name="dev.tiktokf.android.fold"/>
+        <package android:name="com.zhiliaoapp.musically"/>
+    </queries>
     <application android:allowBackup="false" android:label="Проверка TiktokF"
         android:icon="@mipmap/check" android:theme="@style/CheckTheme"
         android:usesCleartextTraffic="false" android:resizeableActivity="true">

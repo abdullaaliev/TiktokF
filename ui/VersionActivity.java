@@ -102,8 +102,8 @@ public final class VersionActivity extends Activity {
         LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(22),0,dp(22),0);root.addView(content,row());
         action(content,"Открыть настройки Metra",v->openMetra());
-        line(content,"Если не получается войти",19,main,24,true);
-        line(content,"В этой версии убрана подмена SIM и региона. Если TikTok пишет «Слишком много попыток», сделайте паузу. Для проверки версии вход не нужен.",15,hint,6,false);
+        line(content,"Вместо оригинального TikTok",19,main,24,true);
+        line(content,"У этой сборки тот же пакет, что у TikTok, и своя подпись. Если при входе появляется «Слишком много попыток», сделайте паузу.",15,hint,6,false);
         Button inspect=action(content,"Проверить на устройстве",null);
         report=line(content,"",15,accent,12,false);
         report.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -142,11 +142,11 @@ public final class VersionActivity extends Activity {
             else network="Android не подтвердил доступ";
         } catch (RuntimeException ignored) {}
         try {
-            ProviderInfo settings=getPackageManager().resolveContentProvider(getPackageName()+".settings1233",0);
+            ProviderInfo settings=getPackageManager().resolveContentProvider("com.ss.android.common.multiprocess.SHARE_PROVIDER_AUTHORITY1233",0);
             provider=settings!=null && settings.enabled && getPackageName().equals(settings.packageName)
                 ?"доступны":"не найдены";
         } catch (RuntimeException ignored) {}
-        return appVersion+"  ·  Android "+Build.VERSION.RELEASE+" (API "+Build.VERSION.SDK_INT+")\nСеть  ·  "+network+
+        return appVersion+"  ·  Android "+Build.VERSION.RELEASE+" (API "+Build.VERSION.SDK_INT+")\nПакет  ·  "+getPackageName()+"\nСеть  ·  "+network+
                 "\nНастройки TiktokF  ·  "+provider+"\nПодмена SIM и региона  ·  отключена";
     }
 

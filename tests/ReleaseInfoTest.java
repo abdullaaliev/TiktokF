@@ -13,6 +13,14 @@ public final class ReleaseInfoTest {
     }
     public static void main(String[] args) throws Exception {
         test(ReleaseInfo.valid(ReleaseInfo.VERSION));
+        test(ReleaseInfo.FEED.equals("https://raw.githubusercontent.com/abdullaaliev/TiktokF/main/update-replacement.json"));
+        String target="com.zhiliaoapp.musically", other="dev.tiktokf.android.fold";
+        test(ReleaseInfo.accepts(target,target));
+        test(!ReleaseInfo.accepts(target,other));
+        test(!ReleaseInfo.accepts(other,target));
+        test(!ReleaseInfo.accepts(other,other));
+        test(!ReleaseInfo.accepts(target,null));
+        test(!ReleaseInfo.accepts(null,target));
         test(ReleaseInfo.newer("1.10.0","1.9.9"));
         test(ReleaseInfo.newer("2.0.0","1.99.99"));
         test(ReleaseInfo.newer("1.0.10","1.0.9"));
