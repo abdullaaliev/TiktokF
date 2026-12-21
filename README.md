@@ -4,6 +4,9 @@
 
 <h2 align="center">TikTok You 5.2 · Кнопка под лупой</h2>
 
+> [!IMPORTANT]
+> **TiktokF You 1.0.1 подписан ключом TiktokF.** Если важен сохранённый вход в TikTok You, оставьте работающую установку. Автовход в этой сборке не подтверждён. [Сравнение с выпуском You](you/README.md#сравнение-с-выпуском-you) · [Модуль кнопки для разработчика](you/addon/README.md)
+
 <p align="center">
   <a href="https://github.com/abdullaaliev/TiktokF-releases/releases/download/you-v1.0.1/TiktokF-You-1.0.1-47.9.3-arm64.apk"><img src="art/download-you.svg" width="430" alt="Скачать TiktokF You 1.0.1 для Android ARM64 · APK, 391 МБ"></a>
   <br>
@@ -28,8 +31,8 @@
 - **Сохранение** записывает ролик в `Movies/TikTok` на Android 10 и новее. При отправке в WhatsApp модуль передаёт временную копию. Поддерживается и WhatsApp Business.
 - **Разрешение автора** учитывается при загрузке. Для ролика нужен [доступный файл для скачивания](https://support.tiktok.com/ru/using-tiktok/exploring-videos/video-downloads).
 
-> [!IMPORTANT]
-> APK подписан ключом TiktokF. У TikTok You и официального TikTok тот же идентификатор пакета и другие подписи. Перед удалением установленной версии сохраните черновики и убедитесь, что сможете снова войти. [Как Android проверяет обновления](https://developer.android.com/studio/publish/app-signing).
+> [!NOTE]
+> У TikTok You и официального TikTok тот же идентификатор пакета и другие подписи. Перед удалением установленной версии сохраните черновики и убедитесь, что сможете снова войти. [Как Android проверяет обновления](https://developer.android.com/studio/publish/app-signing).
 >
 > В 1.0.1 исправлен отказ Android после удаления TiktokF 1.3.1 с сохранением данных. Установка и запуск проверены на эмуляторе Android 17. Проверки входа в аккаунт, живой ленты и отправки в установленный WhatsApp на физическом Fold пока нет.
 

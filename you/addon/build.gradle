@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: GPL-3.0-only
+plugins {
+    id 'com.android.library' version '8.13.2'
+}
+
+def panel = tasks.register('stagePanel', Sync) {
+    from('../src/DownloadPanel.java')
+    into(layout.buildDirectory.dir('generated/panel/dev/tiktokf/you'))
+}
+
+android {
+    namespace 'dev.tiktokf.you.button'
+    compileSdk 36
+    defaultConfig { minSdk 23 }
+    // The only shared file is the original, resource-free panel. Never include
+    // the APK patcher, player adapter, URL resolver or networking implementation.
+    sourceSets.main.java.srcDir(layout.buildDirectory.dir('generated/panel').get().asFile)
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+tasks.named('preBuild').configure { dependsOn panel }

@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.tiktokf.button.test">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36"/>
+    <application android:allowBackup="false" android:testOnly="true"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity android:name=".Sample" android:exported="false"
+            android:configChanges="screenLayout|screenSize|smallestScreenSize|orientation|density|keyboardHidden"/>
+    </application>
+    <instrumentation android:name=".ButtonTest" android:targetPackage="dev.tiktokf.button.test"/>
+</manifest>
