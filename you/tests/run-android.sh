@@ -11,7 +11,7 @@ cd "$(dirname "$0")/../.."
 tools="${BUILD_TOOLS:-$ANDROID_HOME/build-tools/36.0.0}"
 android="$ANDROID_HOME/platforms/android-36/android.jar"
 keys="${TIKTOKF_SIGNING_DIR:-.signing}"
-file="${TIKTOKF_YOU_OUT:-out}/TiktokF-You-1.0-47.9.3-arm64.apk"
+file="${TIKTOKF_YOU_OUT:-out}/TiktokF-You-1.0.1-47.9.3-arm64.apk"
 javac="${JAVAC:-$JAVA_HOME/bin/javac}"
 ffmpeg="${FFMPEG:-ffmpeg}"
 device() { "$ANDROID_HOME/platform-tools/adb" -s "$ANDROID_SERIAL" "$@"; }

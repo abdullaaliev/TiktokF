@@ -5,6 +5,7 @@ import re
 import sys
 from pathlib import Path
 from zipfile import ZipFile
+from package_version import MANIFEST, release_manifest
 
 
 def require(test, label):
@@ -28,7 +29,8 @@ def verify(original, signed, player, panel):
         require('classes59.dex' not in old and new == old | {'classes59.dex'}, 'Unexpected payload')
         require(b.read('classes3.dex') == Path(player).read_bytes(), 'Wrong controller')
         require(b.read('classes59.dex') == Path(panel).read_bytes(), 'Wrong module')
-        for name in sorted(old - {'classes3.dex'}):
+        require(b.read(MANIFEST) == release_manifest(a.read(MANIFEST)), 'Unexpected manifest change')
+        for name in sorted(old - {'classes3.dex', MANIFEST}):
             require(a.getinfo(name).compress_type == b.getinfo(name).compress_type, name)
             with a.open(name) as left, b.open(name) as right:
                 while True:
@@ -36,7 +38,7 @@ def verify(original, signed, player, panel):
                     require(x == right.read(1024 * 1024), name)
                     if not x:
                         break
-        print(f'Verified {len(old)-1} unchanged entries, one edited DEX and one new DEX')
+        print(f'Verified {len(old)-2} unchanged entries, versionCode, one edited DEX and one new DEX')
 
 
 if __name__ == '__main__':

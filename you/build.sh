@@ -13,7 +13,7 @@ base="${BASE_APK:-input/you52.apk}"
 cli="${CLI:-tools/morphe.jar}"
 javac="${JAVAC:-$JAVA_HOME/bin/javac}"
 java="$JAVA_HOME/bin/java"
-name=TiktokF-You-1.0-47.9.3-arm64.apk
+name=TiktokF-You-1.0.1-47.9.3-arm64.apk
 check() {
     test "$(shasum -a 256 "$1" | cut -d' ' -f1)" = "$2" || {
         echo "Unexpected input: $1" >&2
@@ -37,10 +37,11 @@ unzip -p "$base" classes3.dex > "$tmp/original.dex"
     --output "$tmp/dex" "$tmp/classes"/dev/tiktokf/you/*.class
 test ! -f "$tmp/dex/classes2.dex"
 mv "$tmp/dex/classes.dex" "$tmp/classes59.dex"
+python3 -B you/package_version.py "$base" "$tmp/AndroidManifest.xml"
 cat "$base" > "$tmp/app.apk"
 zip -qd "$tmp/app.apk" META-INF/MANIFEST.MF META-INF/BNDLTOOL.SF META-INF/BNDLTOOL.RSA
-touch -t 202612210000 "$tmp/classes3.dex" "$tmp/classes59.dex"
-zip -Xqj "$tmp/app.apk" "$tmp/classes3.dex" "$tmp/classes59.dex"
+touch -t 202612210000 "$tmp/classes3.dex" "$tmp/classes59.dex" "$tmp/AndroidManifest.xml"
+zip -Xqj "$tmp/app.apk" "$tmp/classes3.dex" "$tmp/classes59.dex" "$tmp/AndroidManifest.xml"
 "$tools/zipalign" -P 16 4 "$tmp/app.apk" "$tmp/aligned.apk"
 "$tools/apksigner" sign --ks "$keys/tiktokf.p12" --ks-key-alias tiktokf --ks-pass "file:$keys/password" \
     --v4-signing-enabled false --out "$tmp/signed.apk" "$tmp/aligned.apk"
@@ -48,6 +49,8 @@ zip -Xqj "$tmp/app.apk" "$tmp/classes3.dex" "$tmp/classes59.dex"
 grep -Fq "Signer #1 certificate SHA-256 digest: $(cat "$keys/cert.sha256")" "$tmp/cert"
 grep -E '^Verified using v[123] scheme.*true' "$tmp/cert"
 "$tools/zipalign" -c -P 16 4 "$tmp/signed.apk"
-python3 you/compare.py "$base" "$tmp/signed.apk" "$tmp/classes3.dex" "$tmp/classes59.dex"
+python3 -B you/compare.py "$base" "$tmp/signed.apk" "$tmp/classes3.dex" "$tmp/classes59.dex"
+"$tools/aapt2" dump badging "$tmp/signed.apk" > "$tmp/package"
+grep -Fq "package: name='com.zhiliaoapp.musically' versionCode='2024801031' versionName='47.9.3'" "$tmp/package"
 cp "$tmp/signed.apk" "$out/$name"
 (cd "$out" && shasum -a 256 "$name" > "$name.sha256" && cat "$name.sha256")

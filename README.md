@@ -5,12 +5,14 @@
 <h2 align="center">TikTok You 5.2 · Кнопка под лупой</h2>
 
 <p align="center">
-  <a href="https://github.com/abdullaaliev/TiktokF-releases/releases/download/you-v1.0/TiktokF-You-1.0-47.9.3-arm64.apk"><img src="art/download-you.svg" width="430" alt="Скачать TiktokF You 1.0 для Android ARM64 · APK, 391 МБ"></a>
+  <a href="https://github.com/abdullaaliev/TiktokF-releases/releases/download/you-v1.0.1/TiktokF-You-1.0.1-47.9.3-arm64.apk"><img src="art/download-you.svg" width="430" alt="Скачать TiktokF You 1.0.1 для Android ARM64 · APK, 391 МБ"></a>
   <br>
-  <a href="https://github.com/abdullaaliev/TiktokF-releases/releases/download/you-v1.0/TiktokF-You-1.0-47.9.3-arm64.apk"><b>Скачать APK</b></a>　·　<a href="you/README.md">Установка и сборка</a>　·　<a href="https://github.com/abdullaaliev/TiktokF-releases/releases/tag/you-v1.0">Закрытый релиз</a>
+  <a href="https://github.com/abdullaaliev/TiktokF-releases/releases/download/you-v1.0.1/TiktokF-You-1.0.1-47.9.3-arm64.apk"><b>Скачать APK</b></a>　·　<a href="you/README.md">Установка и сборка</a>　·　<a href="https://github.com/abdullaaliev/TiktokF-releases/releases/tag/you-v1.0.1">Закрытый релиз</a>
   <br>
   <sub>Тестовая сборка · TikTok 47.9.3 · Для скачивания войдите в GitHub под аккаунтом с доступом к релизу.</sub>
 </p>
+
+**Уже скачали You 1.0?** [Обновите её до 1.0.1 через «Проверку» · 8 МБ](https://github.com/abdullaaliev/TiktokF-releases/releases/download/check-v1.9/TiktokF-Check-1.9.apk). Выберите старый файл в «Загрузках» и подтвердите установку. [Пошаговая инструкция со снимками](you/README.md#обновление-из-скачанного-файла).
 
 **Один APK.** В ленте нажмите стрелку под лупой, выберите качество и нажмите **«Отправить в WhatsApp»** или **«Сохранить в галерею»**. В WhatsApp откроется выбор чата с файлом MP4. Отправку подтверждаете вы.
 
@@ -29,12 +31,12 @@
 > [!IMPORTANT]
 > APK подписан ключом TiktokF. У TikTok You и официального TikTok тот же идентификатор пакета и другие подписи. Перед удалением установленной версии сохраните черновики и убедитесь, что сможете снова войти. [Как Android проверяет обновления](https://developer.android.com/studio/publish/app-signing).
 >
-> Установка и запуск проверены на эмуляторе Android 17. Проверки входа в аккаунт, живой ленты и отправки в установленный WhatsApp на физическом Fold пока нет.
+> В 1.0.1 исправлен отказ Android после удаления TiktokF 1.3.1 с сохранением данных. Установка и запуск проверены на эмуляторе Android 17. Проверки входа в аккаунт, живой ленты и отправки в установленный WhatsApp на физическом Fold пока нет.
 
 <details>
 <summary>Предыдущие варианты для отдельной установки и проверки входа</summary>
 
-[Старая утилита «TiktokF Видео»](video/README.md) добавляет плитку в шторку Android. Для TiktokF You 1.0 она не нужна.
+[Старая утилита «TiktokF Видео»](video/README.md) добавляет плитку в шторку Android. Для TiktokF You 1.0.1 она не нужна.
 
 <h2 align="center">TiktokF 1.3.2 · Тест входа на TikTok 47.9.3</h2>
 
