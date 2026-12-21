@@ -21,9 +21,9 @@ A, B = 127, 193  # Every block in this release has a different pair of positions
 
 def generate(apk, output):
     constants = Path(__file__).with_name('InstallProfile.java').read_text(encoding='utf-8')
-    profiles = re.findall(r'(\d+)L,\s*"([0-9a-f]{64})",\s*"(blocks\d*\.bin)"',constants)
+    profiles = re.findall(r'(\d+)L,\s*"([0-9a-f]{64})",\s*"(blocks(?:\d*|You|Fix)\.bin)"',constants)
     size = apk.stat().st_size
-    if len(profiles)!=2 or size > BLOCK * A * B:
+    if len(profiles)!=4 or size > BLOCK * A * B:
         raise ValueError('Wrong APK size for this recovery profile')
     (expected,asset), = [(sha,name) for n,sha,name in profiles if int(n)==size]
     digest = hashlib.sha256()

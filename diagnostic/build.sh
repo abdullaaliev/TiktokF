@@ -13,9 +13,15 @@ mkdir -p work out
 tmp=$(mktemp -d "$PWD/work/check.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/classes" "$tmp/dex"
-python3 "$src/blocks.py" out/TiktokF-v1.3.2-47.9.3-arm64.apk "$tmp/assets"
-test -s "$tmp/assets/blocks479.bin"
-if test -f "$stable/TiktokF-v1.3.1-arm64.apk"; then
+you="$stable/TiktokF-You-1.0-47.9.3-arm64.apk"
+fixed="$stable/TiktokF-You-1.0.1-47.9.3-arm64.apk"
+python3 "$src/you_delta.py" "$you" "$fixed" "$tmp/assets/you.bin"
+python3 "$src/blocks.py" "$you" "$tmp/assets"
+test -s "$tmp/assets/blocksYou.bin"
+if test "${TIKTOKF_CHECK_FULL:-0}" = 1; then
+    python3 "$src/blocks.py" "$fixed" "$tmp/assets"
+    python3 "$src/blocks.py" out/TiktokF-v1.3.2-47.9.3-arm64.apk "$tmp/assets"
+    test -s "$tmp/assets/blocks479.bin"
     set -- "$stable/TiktokF-v1.3.1-arm64.apk" "$tmp/assets"
     if test -f "$stable/TiktokF-v1.3.0-arm64.apk"; then
         set -- "$@" "$stable/TiktokF-v1.3.0-arm64.apk"
@@ -25,7 +31,7 @@ if test -f "$stable/TiktokF-v1.3.1-arm64.apk"; then
 fi
 "$tools/aapt2" compile --dir "$src/res" -o "$tmp/res.zip"
 "$tools/aapt2" link --manifest "$src/AndroidManifest.xml" -I "$android" -A "$tmp/assets" -0 bin -o "$tmp/app.apk" "$tmp/res.zip"
-"${JAVAC:-$JAVA_HOME/bin/javac}" -proc:none --release 8 -encoding UTF-8 -cp "$android" -d "$tmp/classes" "$src"/Check.java "$src"/InstallProfile.java "$src"/Recovery.java "$src"/Delta.java "$src"/SignIn.java "$src"/SignInOptions.java
+"${JAVAC:-$JAVA_HOME/bin/javac}" -proc:none --release 8 -encoding UTF-8 -cp "$android" -d "$tmp/classes" "$src"/Check.java "$src"/InstallProfile.java "$src"/Recovery.java "$src"/Delta.java "$src"/YouUpdate.java "$src"/SignIn.java "$src"/SignInOptions.java
 "$JAVA_HOME/bin/java" -cp "$tools/lib/d8.jar" com.android.tools.r8.D8 --min-api 29 --lib "$android" --output "$tmp/dex" "$tmp/classes"/dev/tiktokf/check/*.class
 zip -qj "$tmp/app.apk" "$tmp/dex/classes.dex"
 "$tools/zipalign" -P 16 4 "$tmp/app.apk" "$tmp/aligned.apk"
@@ -36,7 +42,7 @@ grep -q -F "Signer #1 certificate SHA-256 digest: $(cat "$keys/cert.sha256")" "$
 test "$(grep -c '^uses-permission:' "$tmp/permissions.txt")" -eq 1
 grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' "$tmp/permissions.txt"
 cat "$tmp/permissions.txt"
-cp "$tmp/check.apk" out/TiktokF-Check-1.8.apk
+cp "$tmp/check.apk" out/TiktokF-Check-1.9.apk
 cd out
-shasum -a 256 TiktokF-Check-1.8.apk > TiktokF-Check-1.8.apk.sha256
-cat TiktokF-Check-1.8.apk.sha256
+shasum -a 256 TiktokF-Check-1.9.apk > TiktokF-Check-1.9.apk.sha256
+cat TiktokF-Check-1.9.apk.sha256

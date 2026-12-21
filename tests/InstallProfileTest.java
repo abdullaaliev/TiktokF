@@ -21,6 +21,19 @@ public final class InstallProfileTest {
         check(InstallProfile.conflict(false,b.code,a).equals("OTHER_SIGNER"));
         check(InstallProfile.conflict(true,a.code,b)==null);
         check(InstallProfile.conflict(true,a.code,a)==null);
+        InstallProfile first=InstallProfile.YOU, fixed=InstallProfile.FIX;
+        check(InstallProfile.forSize(first.size)==first);
+        check(InstallProfile.forSize(fixed.size)==fixed);
+        check(InstallProfile.forSize(fixed.size+1)==null);
+        check(InstallProfile.MAX_SIZE==fixed.size);
+        check(!first.matches(first.size,fixed.hash));
+        check(!fixed.matches(first.size,first.hash));
+        check(fixed.code>b.code && b.code>first.code);
+        check(InstallProfile.conflict(true,b.code,first).equals("NEWER_BASE"));
+        check(InstallProfile.conflict(true,b.code,fixed)==null);
+        check(InstallProfile.conflict(true,first.code,fixed)==null);
+        check(InstallProfile.conflict(false,b.code,fixed).equals("OTHER_SIGNER"));
+        check(InstallProfile.conflict(true,fixed.code+1,fixed).equals("NEWER_BASE"));
         for(String key:new String[]{"VERSION_DOWNGRADE","UPDATE_INCOMPATIBLE","CONFLICTING_PROVIDER",
                 "DUPLICATE_PERMISSION","INSUFFICIENT_STORAGE","NO_MATCHING_ABIS",
                 "USER_RESTRICTED","VERIFICATION_FAILURE"}) {

@@ -6,7 +6,8 @@
 /.signing/
 *.apk
 delta.bin
-blocks.bin
+you.bin
+blocks*.bin
 *.apks
 *.aab
 *.idsig

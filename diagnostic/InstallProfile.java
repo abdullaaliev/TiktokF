@@ -6,13 +6,19 @@ import java.util.regex.Pattern;
 
 /** Only these complete release files may be passed to PackageInstaller. */
 final class InstallProfile {
+    static final InstallProfile YOU = new InstallProfile(
+        "You 1.0", "47.9.3", 2024709030L, 390976562L,
+        "c16f2a36d3321a49e17369d8e3643854c9afc9fe7074507f8a5b64e37063b2aa", "blocksYou.bin");
+    static final InstallProfile FIX = new InstallProfile(
+        "You 1.0.1", "47.9.3", 2024801031L, 390980658L,
+        "90da4ed0defd95d190bb2fb5bc9b10fb138b2f2333acddbf11d39568540a8392", "blocksFix.bin");
     static final InstallProfile TEST = new InstallProfile(
         "1.3.2", "47.9.3", 2024709030L, 382828398L,
         "edfaa4bdecc404bd753f30f1771d6cd7952e16f8b361faaee087dc90f06d7800", "blocks479.bin");
     static final InstallProfile STABLE = new InstallProfile(
         "1.3.1", "48.1.3", 2024801030L, 388438840L,
         "e3947536022d101aa69d846a3429b1c578743d211aeed6242c177944e0ab53ff", "blocks.bin");
-    static final long MAX_SIZE = Math.max(TEST.size,STABLE.size);
+    static final long MAX_SIZE = Math.max(Math.max(TEST.size,STABLE.size),Math.max(YOU.size,FIX.size));
     final String version, base, hash, blocks;
     final long code, size;
     private InstallProfile(String version,String base,long code,long size,String hash,String blocks) {
@@ -20,6 +26,8 @@ final class InstallProfile {
         this.size=size; this.hash=hash; this.blocks=blocks;
     }
     static InstallProfile forSize(long bytes) {
+        if(bytes==YOU.size)return YOU;
+        if(bytes==FIX.size)return FIX;
         if(bytes==TEST.size)return TEST;
         if(bytes==STABLE.size)return STABLE;
         return null;
@@ -42,7 +50,7 @@ final class InstallProfile {
     static String explanation(String reason) {
         if(reason==null)return null;
         if(reason.contains("INSTALL_FAILED_VERSION_DOWNGRADE") || reason.equals("NEWER_BASE"))
-            return "Android видит более новую базу TikTok. У TiktokF 1.3.2 база 47.9.3, у 1.3.0 и 1.3.1 она новее. Проверьте другие профили и «Защищённую папку». Не удаляйте рабочую копию.";
+            return "Android помнит более высокий номер версии. Для TiktokF You выберите выпуск 1.0.1. Если он уже выбран, проверьте другие профили и «Защищённую папку». Сохраните рабочую копию.";
         if(reason.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE"))
             return "Android не принимает подпись обновления. Даже после удаления значка могут остаться данные или копия в другом профиле. Проверьте «Защищённую папку» и рабочий профиль. Пока ничего не удаляйте.";
         if(reason.contains("INSTALL_FAILED_CONFLICTING_PROVIDER") || reason.contains("INSTALL_FAILED_DUPLICATE_PERMISSION"))
