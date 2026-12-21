@@ -2,9 +2,22 @@
   <img src="art/banner.svg" width="100%" alt="TiktokF для Galaxy Z Fold8 · Android ARM64">
 </p>
 
+<h2 align="center">TiktokF 1.3.2 · Тест входа на TikTok 47.9.3</h2>
+
 <p align="center">
-  <b>TiktokF 1.3.1　·　Видео и комментарии рядом на Fold. Сохранение и отправка в WhatsApp.</b>
+  <a href="https://github.com/abdullaaliev/TiktokF-releases/releases/download/v1.3.2-test.47.9.3/TiktokF-v1.3.2-47.9.3-arm64.apk"><img src="art/download-47.9.3.svg" width="388" alt="Скачать TiktokF 1.3.2 · Тест входа на TikTok 47.9.3 · ARM64 · 383 МБ"></a>
+  <br>
+  <a href="https://github.com/abdullaaliev/TiktokF-releases/releases/download/v1.3.2-test.47.9.3/TiktokF-v1.3.2-47.9.3-arm64.apk"><b>Скачать APK</b></a>　·　<a href="https://github.com/abdullaaliev/TiktokF-releases/releases/tag/v1.3.2-test.47.9.3">Закрытый релиз</a>　·　<a href="https://github.com/abdullaaliev/TiktokF/tree/test/47.9.3">Сборка и тесты</a>
+  <br>
+  <sub>При ошибке 404 откройте GitHub в браузере под аккаунтом с доступом к закрытым релизам.</sub>
 </p>
+
+> [!IMPORTANT]
+> Тестовая сборка для чистой установки. На Android 17 проверены форма входа по почте и восстановление. **Вход до профиля пока не подтверждён.** Установка поверх TiktokF 1.3.0 и 1.3.1 невозможна. Сохраните работающий TikTok You и оригинал. При удалении приложения [можно потерять черновики](https://support.tiktok.com/ru/using-tiktok/creating-videos/editing-posting-and-deleting).
+
+Для теста нужен Android со свободным пакетом `com.zhiliaoapp.musically`. Удерживайте значок TiktokF и выберите **Настройки → Проверить на устройстве**. Ищите пометку **Тест 47.9.3**. Утилита «Проверка» 1.7 к этому APK не подходит.
+
+## Стабильная версия 1.3.1 · TikTok 48.1.3
 
 **Уже есть TiktokF 1.3.0?** Скачайте «Проверку» 1.7. Она соберёт обновление из установленного приложения. Удалять 1.3.0 и заново скачивать 388 МБ не нужно.
 
@@ -15,8 +28,7 @@
   <sub>Обе кнопки ведут в закрытые релизы. Если видите 404, откройте GitHub в браузере под аккаунтом с доступом.</sub>
 </p>
 
-> [!IMPORTANT]
-> Эта сборка занимает место глобального TikTok. Если уже работает другая версия с доступом к аккаунту, сохраните её. При удалении приложения [можно потерять черновики](https://support.tiktok.com/ru/using-tiktok/creating-videos/editing-posting-and-deleting). Успешный вход в 1.3.1 не подтверждён.
+Вход в аккаунт на 1.3.1 также не подтверждён. Описание функций и инструкции ниже относятся к стабильной версии.
 
 <p align="center">
   <a href="#install"><b>Установка</b></a>　·
