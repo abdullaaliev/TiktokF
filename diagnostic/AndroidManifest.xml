@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="dev.tiktokf.check" android:versionCode="8" android:versionName="1.7">
+    package="dev.tiktokf.check" android:versionCode="9" android:versionName="1.8">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <queries>

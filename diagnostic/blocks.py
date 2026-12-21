@@ -20,11 +20,12 @@ A, B = 127, 193  # Every block in this release has a different pair of positions
 
 
 def generate(apk, output):
-    constants = Path(__file__).with_name('Check.java').read_text(encoding='utf-8')
-    expected = re.search(r'String HASH = "([0-9a-f]{64})"', constants).group(1)
-    size = int(re.search(r'long FILE_SIZE = ([0-9]+)L', constants).group(1))
-    if apk.stat().st_size != size or size > BLOCK * A * B:
+    constants = Path(__file__).with_name('InstallProfile.java').read_text(encoding='utf-8')
+    profiles = re.findall(r'(\d+)L,\s*"([0-9a-f]{64})",\s*"(blocks\d*\.bin)"',constants)
+    size = apk.stat().st_size
+    if len(profiles)!=2 or size > BLOCK * A * B:
         raise ValueError('Wrong APK size for this recovery profile')
+    (expected,asset), = [(sha,name) for n,sha,name in profiles if int(n)==size]
     digest = hashlib.sha256()
     groups = [0] * (A+B)
     checks = bytearray()
@@ -40,7 +41,7 @@ def generate(apk, output):
     if digest.hexdigest() != expected:
         raise ValueError('Unexpected APK. Use the verified build only.')
     output.mkdir(parents=True, exist_ok=True)
-    with (output/'blocks.bin').open('wb') as stream:
+    with (output/asset).open('wb') as stream:
         stream.write(checks)
         for word in groups:
             stream.write(word.to_bytes(BLOCK, 'little'))

@@ -21,15 +21,12 @@ import java.io.*;
 import java.lang.ref.WeakReference;
 import java.security.MessageDigest;
 import java.security.GeneralSecurityException;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
-/** Offline check for one known APK. No general-purpose install handler or network access. */
+/** Offline check for pinned APKs. No general-purpose install handler or network access. */
 public final class Check extends Activity {
     private static final String APP = "com.zhiliaoapp.musically";
     private static volatile File verifiedApk;
-    private static final String HASH = "e3947536022d101aa69d846a3429b1c578743d211aeed6242c177944e0ab53ff";
-    private static final long FILE_SIZE = 388438840L;
+    private InstallProfile release;
     private static final String ACTION = "dev.tiktokf.check.RESULT";
     private static final int LIGHT = 0xfff3fbf9, MINT = 0xff79ead3, DIM = 0xffb3c5c6, DARK = 0xff101719;
     private static WeakReference<Check> visible = new WeakReference<>(null);
@@ -39,14 +36,14 @@ public final class Check extends Activity {
     private TextView title, detail, note, action, again, copy, signIn;
     private ProgressBar progress;
     private Uri source;
-    private boolean reading, checked, launchMode;
+    private boolean reading, checked, launchMode, recheck;
     private File restored, previous;
     private boolean updated;
     private String origin;
     private int repaired;
     private String code;
     private int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
-    private static SharedPreferences state(Context c){return c.getSharedPreferences("check-131", MODE_PRIVATE);}
+    private static SharedPreferences state(Context c){return c.getSharedPreferences("check-18", MODE_PRIVATE);}
     private GradientDrawable box(int color) {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(color);
@@ -87,7 +84,7 @@ public final class Check extends Activity {
         col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(24),dp(28),dp(24),dp(28));
         center.addView(col,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER)); resize();
-        label("TiktokF   /   Проверка 1.7",15,MINT,0,true);
+        label("TiktokF   /   Проверка 1.8",15,MINT,0,true);
         title=label("",30,LIGHT,22,true);
         detail=label("",17,LIGHT,12,false);
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
@@ -138,7 +135,7 @@ public final class Check extends Activity {
         else if(code==null)startScreen();
     }
     private void show(String head,String text,String extra,String primary){
-        launchMode=false;
+        launchMode=false;recheck=false;
         title.setText(head);detail.setText(text);note.setText(extra);
         signIn.setVisibility(View.GONE);
         action.setText(primary); action.setVisibility(primary.isEmpty()?View.GONE:View.VISIBLE);
@@ -148,33 +145,27 @@ public final class Check extends Activity {
         copy.setVisibility(code==null?View.GONE:View.VISIBLE);
     }
     private void startScreen(){
-        checked=false;code=null;discardCopy();source=null;previous=null;
+        checked=false;code=null;discardCopy();source=null;previous=null;release=null;
         if(installedLaunch(this)!=null){installedScreen();return;}
         File apk=installedApk(this);
-        if (apk!=null && apk.length()==FILE_SIZE) {verifyInstalled(apk);return;}
-        if (conflict()) {
-            show("Другая подпись","На устройстве есть TikTok или другой мод с тем же именем пакета.",
-                    "Обновить его через TiktokF нельзя. Сохраните рабочий вход и черновики. Для проверки ничего удалять не нужно.",
-                    "Проверить ещё раз");
-            code="OTHER_SIGNER";
-            return;
-        }
+        if(apk!=null && InstallProfile.forSize(apk.length())!=null){verifyInstalled(apk);return;}
+        if(blocked(InstallProfile.STABLE))return;
         try(android.content.res.AssetFileDescriptor asset=getAssets().openFd("delta.bin")){
             if(apk!=null && asset.getLength()>0 && Delta.supported(apk.length()) && apk.canRead()){
                 previous=apk;
                 show("Обновить TiktokF","1.3.0   →   1.3.1",
-                    "Соберём обновление из установленного APK и проверим файл. Удалять TiktokF не нужно. Подготовьте около 1 ГБ свободного места.",
+                    "Это обновление стабильной версии. Тест 1.3.2 основан на более старой версии TikTok и поверх 1.3.0 не установится.",
                     "Подготовить обновление");
                 return;
             }
         }catch(IOException | SecurityException ignored){}
-        show("Проверить APK","Выберите файл TiktokF-v1.3.1-arm64.apk в «Загрузках».",
-                "Если часть данных повреждена, попробуем восстановить точную копию на телефоне. Исходный файл останется без изменений. Установку нужно подтвердить отдельно.",
+        show("Проверить APK","В «Загрузках» выберите TiktokF-v1.3.2-47.9.3-arm64.apk (383 МБ).",
+                "Также поддерживается 1.3.1. Файл останется без изменений. Если Android отклонит установку через утилиту, здесь появится код этой попытки.",
                 "Выбрать APK");
     }
     private void next(){
         if(reading)return;
-        if("OTHER_SIGNER".equals(code)){startScreen();return;}
+        if(recheck){startScreen();return;}
         SharedPreferences p=state(this);
         if(launchMode) {
             Intent launch=installedLaunch(this);
@@ -197,7 +188,7 @@ public final class Check extends Activity {
         }
         if(!checked && previous!=null){update(previous);return;}
         if(!checked){pick();return;}
-        if(conflict()){ready();return;}
+        if(blocked(release))return;
         if(!getPackageManager().canRequestPackageInstalls()){
             try{startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));}
             catch(ActivityNotFoundException | SecurityException e){problem("Настройки недоступны","Не меняйте другие параметры защиты.","SOURCE_SETTINGS_UNAVAILABLE");}
@@ -208,7 +199,7 @@ public final class Check extends Activity {
     private void pick(){
         if(reading)return;
         state(this).edit().remove("result").remove("code").apply();
-        startScreen();source=null;
+        code=null;source=null;release=null;checked=false;previous=null;discardCopy();
         try{
             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
                     .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_LOCAL_ONLY,true),PICK);
@@ -216,35 +207,50 @@ public final class Check extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
-        if(request==PICK && result==RESULT_OK && data!=null && data.getData()!=null){
+        if(request!=PICK)return;
+        if(result==RESULT_OK && data!=null && data.getData()!=null){
             previous=null;source=data.getData();
             if("content".equals(source.getScheme()))inspect(false);
             else problem("Нет доступа к файлу","Выберите APK через «Загрузки».","READ_ERROR");
-        }
+        }else startScreen();
     }
-    /** A differently signed app cannot be updated. Never ask Android to remove it. */
-    private boolean conflict(){
+    /** Only inspect the visible package. Android decides conflicts outside this profile. */
+    private boolean blocked(InstallProfile requested){
         PackageManager pm=getPackageManager();
+        String reason;
         try {
-            pm.getApplicationInfo(APP,0);
-            return pm.checkSignatures(getPackageName(),APP)!=PackageManager.SIGNATURE_MATCH;
+            android.content.pm.PackageInfo info=pm.getPackageInfo(APP,0);
+            reason=InstallProfile.conflict(
+                pm.checkSignatures(getPackageName(),APP)==PackageManager.SIGNATURE_MATCH,
+                info.getLongVersionCode(),requested);
+            if(reason==null && info.applicationInfo!=null && !info.applicationInfo.enabled)reason="PACKAGE_DISABLED";
         } catch(PackageManager.NameNotFoundException missing) {return false;}
-          catch(SecurityException unknown) {return true;}
+          catch(SecurityException unknown) {reason="PACKAGE_ACCESS_RESTRICTED";}
+        if(reason==null)return false;
+        String message=InstallProfile.explanation(reason),heading="Проверка установки";
+        if("OTHER_SIGNER".equals(reason)){
+            heading="Другая подпись";
+            message="В этом профиле найден TikTok или другой мод с тем же именем пакета. У Android другая подпись для этого приложения. Сохраните рабочий вход и черновики.";
+        }else if("NEWER_BASE".equals(reason))heading="База TikTok новее";
+        else if("PACKAGE_DISABLED".equals(reason))message="В этом профиле есть отключённый TikTok. Проверьте его в настройках приложений.";
+        else if(message==null)message="Android ограничил доступ к сведениям о пакете. Установка не запускалась.";
+        code=reason;
+        show(heading,message,"Код  ·  "+code,"Проверить ещё раз");
+        recheck=true;
+        again.setText("Проверить файл APK");
+        again.setVisibility(View.VISIBLE);
+        return true;
     }
     private void ready(){
-        String description=updated?"Собрано из TiktokF "+origin:restored==null?"TiktokF 1.3.1   ·   388,4 МБ":
+        if(blocked(release))return;
+        String description=updated?"Собрано из TiktokF "+origin:restored==null?"TikTok "+release.base+"   ·   "+(release.size+500000)/1000000+" МБ":
                 "Исправлено блоков — "+repaired;
-        if(conflict()){
-            show("Другая подпись","Файл 1.3.1 проверен. Уже установлено приложение с тем же именем пакета и другой подписью.",
-                "Обновить это приложение через TiktokF нельзя. Сохраните рабочий вход и черновики. Утилита ничего не удаляет.",
-                "Проверить ещё раз");
-            return;
-        }
         boolean allowed=getPackageManager().canRequestPackageInstalls();
-        show("TiktokF 1.3.1 готов",description+"\nSHA-256 совпал с файлом релиза.",
-                allowed?"Android попросит подтвердить установку. Обновление ставится поверх TiktokF 1.3.0 без удаления приложения."
+        code=null;
+        show("TiktokF "+release.version+" готов",description+"\nSHA-256 совпал с файлом релиза.",
+                allowed?"Подтвердите установку в Android. После неё вернитесь сюда за результатом."
                 :"Android запросит разрешение на установку для «Проверки TiktokF». Вернитесь сюда после выбора. Не отключайте защиту телефона.",
-                allowed?"Установить TiktokF 1.3.1":"Настройки этого источника");
+                allowed?"Установить TiktokF "+release.version:"Настройки этого источника");
     }
     private void problem(String head,String text,String reason){
         discardCopy();reading=false;checked=false;previous=null;code=reason;
@@ -259,13 +265,13 @@ public final class Check extends Activity {
             File temporary=null;
             try(InputStream changes=getAssets().open("delta.bin")){
                 temporary=File.createTempFile("verified-", ".bin",getCacheDir());
-                String version=Delta.apply(base,changes,temporary,FILE_SIZE,HASH,
+                String version=Delta.apply(base,changes,temporary,InstallProfile.STABLE.size,InstallProfile.STABLE.hash,
                     value->runOnUiThread(()->progress.setProgress(value)));
                 File candidate=temporary;
                 temporary=null;
                 runOnUiThread(()->{
                     if(isDestroyed()||isFinishing()){candidate.delete();return;}
-                    restored=candidate;origin=version;updated=true;reading=false;checked=true;ready();
+                    release=InstallProfile.STABLE;restored=candidate;origin=version;updated=true;reading=false;checked=true;ready();
                 });
             }catch(Delta.WrongVersion e){
                 runOnUiThread(()->problem("Другая версия TiktokF","Для этой версии нужен полный APK 1.3.1 из закрытого релиза. Установленное приложение не изменилось.","BASE_MISMATCH"));
@@ -276,7 +282,7 @@ public final class Check extends Activity {
             }
         },"TiktokF offline preparation").start();
     }
-    private void recover(Uri chosen, String prefix) {
+    private void recover(Uri chosen, String prefix, InstallProfile target) {
         runOnUiThread(()->{
             progress.setProgress(0);
             show("Проверка по блокам","Файл отличается. Восстанавливаем отдельную копию и проверяем её целиком.",
@@ -285,19 +291,19 @@ public final class Check extends Activity {
         File temporary=null;
         boolean readyForVerification=false;
         try(InputStream original=getContentResolver().openInputStream(chosen);
-            InputStream data=getAssets().open("blocks.bin")){
+            InputStream data=getAssets().open(target.blocks)){
             if(original==null)throw new IOException();
             temporary=File.createTempFile("verified-", ".bin",getCacheDir());
-            int corrected=Recovery.rebuild(original,data,temporary,FILE_SIZE,HASH,
+            int corrected=Recovery.rebuild(original,data,temporary,target.size,target.hash,
                     value->runOnUiThread(()->progress.setProgress(value)));
             File candidate=temporary;
             readyForVerification=true;
             runOnUiThread(()->{
                 if(isDestroyed()||isFinishing()){candidate.delete();return;}
-                restored=candidate;repaired=corrected;reading=false;checked=true;ready();
+                release=target;restored=candidate;repaired=corrected;reading=false;checked=true;ready();
             });
         }catch(Recovery.Damaged failed){
-            runOnUiThread(()->problem("Нужна новая копия","Не удалось восстановить точный APK. Заново скачайте TiktokF 1.3.1 из закрытого релиза.",
+            runOnUiThread(()->problem("Нужна новая копия","Не удалось восстановить точный APK. Заново скачайте TiktokF "+target.version+" из закрытого релиза.",
                     "SHA256_MISMATCH / "+prefix+" / BLOCKS_"+failed.count));
         }catch(Exception error){
             runOnUiThread(()->problem("Не удалось создать копию","Проверьте свободное место и доступ к файлу.",
@@ -310,6 +316,9 @@ public final class Check extends Activity {
         if((source==null && restored==null) || reading)return;
         final Uri chosen=source;
         final File local=restored;
+        final InstallProfile selected=install?release:null;
+        if(install && selected==null){startScreen();return;}
+        final long limit=install?selected.size:InstallProfile.MAX_SIZE;
         reading=true;code=null;progress.setProgress(0);progress.setIndeterminate(false);
         show(install?"Подготовка APK":"Проверка файла",install?"Повторно сверяем файл при передаче в Android.":"Сверяем размер и SHA-256.",
                 "Оставьте это окно открытым.","");
@@ -320,7 +329,7 @@ public final class Check extends Activity {
             try{
                 if(install){
                     SessionParams params=new SessionParams(SessionParams.MODE_FULL_INSTALL);
-                    params.setAppPackageName(APP);params.setSize(FILE_SIZE);
+                    params.setAppPackageName(APP);params.setSize(limit);
                     if(Build.VERSION.SDK_INT>=31)params.setRequireUserAction(SessionParams.USER_ACTION_REQUIRED);
                     if(Build.VERSION.SDK_INT>=33)params.setPackageSource(PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE);
                     id=pi.createSession(params);
@@ -329,26 +338,27 @@ public final class Check extends Activity {
                     MessageDigest hash=MessageDigest.getInstance("SHA-256");
                     long count=0;int last=-1;
                     try(InputStream input=local==null?getContentResolver().openInputStream(chosen):new FileInputStream(local);
-                        OutputStream out=install?session.openWrite("base.apk",0,FILE_SIZE):null){
+                        OutputStream out=install?session.openWrite("base.apk",0,limit):null){
                         if(input==null)throw new IOException();
                         byte[] block=new byte[256*1024];int n;
                         while((n=input.read(block))!=-1){
                             count+=n;
-                            if(count>FILE_SIZE)break;
+                            if(count>limit)break;
                             hash.update(block,0,n);
                             if(install)out.write(block,0,n);
-                            final int pct=(int)(count*100/FILE_SIZE);
+                            final int pct=(int)(count*100/limit);
                             if(pct!=last){last=pct;runOnUiThread(()->progress.setProgress(pct));}
                         }
                         if(install)session.fsync(out);
                     }
                     String hex=Recovery.hex(hash.digest());
-                    if(count!=FILE_SIZE || !HASH.equals(hex)){
-                        if(!install && count==FILE_SIZE){recover(chosen,hex.substring(0,12));return;}
-                        String why=count!=FILE_SIZE?"FILE_SIZE_MISMATCH":"SHA256_MISMATCH / "+hex.substring(0,12);
-                        runOnUiThread(()->problem("Файл отличается","Выберите TiktokF 1.3.1 из закрытого релиза. Этот файл не передан на установку.",why));return;
+                    InstallProfile target=install?selected:InstallProfile.forSize(count);
+                    if(target==null || !target.matches(count,hex)){
+                        if(!install && target!=null){recover(chosen,hex.substring(0,12),target);return;}
+                        String why=target==null||count!=target.size?"FILE_SIZE_MISMATCH":"SHA256_MISMATCH / "+hex.substring(0,12);
+                        runOnUiThread(()->problem("Файл отличается","Выберите полный APK выпуска 1.3.2 или 1.3.1 из закрытого релиза. Установка остановлена.",why));return;
                     }
-                    if(!install){runOnUiThread(()->{reading=false;checked=true;ready();});return;}
+                    if(!install){runOnUiThread(()->{release=target;reading=false;checked=true;ready();});return;}
                     if(isFinishing() || isDestroyed())return;
                     Intent i=new Intent(this,Result.class).setAction(ACTION);
                     int flags=PendingIntent.FLAG_UPDATE_CURRENT;
@@ -395,9 +405,11 @@ public final class Check extends Activity {
     }
     /** Two builds can share both a signer and the same page-aligned APK size. */
     private void verifyInstalled(File apk){
+        final InstallProfile target=InstallProfile.forSize(apk.length());
+        if(target==null){problem("Версия изменилась","Вернитесь к проверке.","APK_CHANGED");return;}
         reading=true;
         progress.setProgress(0);
-        show("Проверяем версию","Сверяем установленный APK с выпуском 1.3.1.",
+        show("Проверяем версию","Сверяем установленный APK с выпуском "+target.version+".",
                 "Данные аккаунта не используются.","");
         new Thread(()->{
             boolean ok=false;
@@ -408,12 +420,12 @@ public final class Check extends Activity {
                 long count=0;
                 for(int n;(n=input.read(block))!=-1;){
                     count+=n;
-                    if(count>FILE_SIZE)break;
+                    if(count>target.size)break;
                     digest.update(block,0,n);
-                    int pct=(int)(count*100/FILE_SIZE);
+                    int pct=(int)(count*100/target.size);
                     if (pct!=last){last=pct;runOnUiThread(()->progress.setProgress(pct));}
                 }
-                ok=count==FILE_SIZE && HASH.equals(Recovery.hex(digest.digest()));
+                ok=target.matches(count,Recovery.hex(digest.digest()));
             } catch(IOException | GeneralSecurityException | SecurityException unavailable) {}
             final boolean matches=ok;
             runOnUiThread(()->{
@@ -424,7 +436,7 @@ public final class Check extends Activity {
                     verifiedApk=apk;
                     if(installedLaunch(this)!=null){installedScreen();return;}
                 }
-                problem("Версия не подтверждена","Установленный APK не удалось сверить с выпуском 1.3.1. Приложение не изменилось.",
+                problem("Версия не подтверждена","Установленный APK не удалось сверить с выпуском "+target.version+". Приложение не изменилось.",
                         "INSTALLED_APK_UNVERIFIED");
             });
         },"TiktokF installed release check").start();
@@ -435,7 +447,7 @@ public final class Check extends Activity {
         PackageManager pm=context.getPackageManager();
         try {
             File app=installedApk(context);
-            if(app==null || app.length()!=FILE_SIZE || !app.equals(verifiedApk))return null;
+            if(app==null || InstallProfile.forSize(app.length())==null || !app.equals(verifiedApk))return null;
             Intent launch=pm.getLaunchIntentForPackage(APP);
             if(launch==null || launch.getComponent()==null
                     || !APP.equals(launch.getComponent().getPackageName()))return null;
@@ -444,9 +456,11 @@ public final class Check extends Activity {
     }
     private void installedScreen(){
         code=null;previous=null;
-        show("TiktokF 1.3.1 установлен","Подпись и SHA-256 совпали.",
+        InstallProfile target=verifiedApk==null?null:InstallProfile.forSize(verifiedApk.length());
+        if(target==null){startScreen();return;}
+        show("TiktokF "+target.version+" установлен","TikTok "+target.base+"   ·   Подпись и SHA-256 совпали.",
                 "Если экран зависает, удерживайте значок TiktokF и выберите «Настройки» → «Приостановить дополнения». При сообщении о частых попытках не запрашивайте новые коды подряд.",
-                "Открыть TiktokF 1.3.1");
+                "Открыть TiktokF "+target.version);
         launchMode=true;
         signIn.setVisibility(View.VISIBLE);
         again.setText("Проверить другой APK");
@@ -474,7 +488,8 @@ public final class Check extends Activity {
             case PackageInstaller.STATUS_FAILURE_STORAGE:text="Проверьте свободное место в памяти телефона.";break;
             default:text="Система не завершила установку.";
         }
-        show("Ответ Android",text,"Код  ·  "+code,"Повторить проверку");
+        String hint=InstallProfile.explanation(code);
+        show("Ответ Android",hint==null?text:hint,"Код  ·  "+code,"Повторить проверку");
     }
     public static final class Result extends BroadcastReceiver{
         @Override public void onReceive(Context context,Intent i){
@@ -490,10 +505,8 @@ public final class Check extends Activity {
                 return;
             }
             String msg=i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
-            Matcher m=Pattern.compile("\\bINSTALL_(?:FAILED|PARSE_FAILED)_[A-Z0-9_]+\\b").matcher(msg==null?"":msg);
-            String reason="STATUS_"+status+(m.find()?"  /  "+m.group():"");
             int vr=i.getIntExtra("android.content.pm.extra.DEVELOPER_VERIFICATION_FAILURE_REASON",-1);
-            if(vr>=0)reason+="  /  VERIFICATION_"+vr;
+            String reason=InstallProfile.status(status,msg,vr);
             confirmation=null;
             p.edit().clear().putInt("result",status).putString("code",reason).apply();
             if(a!=null&&!a.isFinishing())a.showResult(p);

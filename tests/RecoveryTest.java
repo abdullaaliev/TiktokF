@@ -39,11 +39,15 @@ public final class RecoveryTest {
     public static void main(String[] args) throws Exception {
         File original=new File(args[0]);
         byte[] expected=checksum(original);
+        InstallProfile release=InstallProfile.forSize(original.length());
+        if(release==null || !release.matches(original.length(),Recovery.hex(expected)))
+            throw new AssertionError("Unrecognized test file");
+        String asset="assets/"+release.blocks;
         File out=File.createTempFile("tiktokf-verify-", ".tmp");
         try(ZipFile helper=new ZipFile(args[1])){
             int[] progress={0};
             int b=Recovery.BLOCK;
-            try(InputStream blocks=helper.getInputStream(helper.getEntry("assets/blocks.bin"));
+            try(InputStream blocks=helper.getInputStream(helper.getEntry(asset));
                 InputStream sample=new Sample(original,0,Recovery.A*b,original.length()-1)){
                 int n=Recovery.rebuild(sample,blocks,out,original.length(),Recovery.hex(expected),pct->{
                     if(pct<progress[0] || pct>100) throw new AssertionError("Invalid progress");
@@ -55,7 +59,7 @@ public final class RecoveryTest {
             }
             // Each affected parity group contains two missing blocks, so repair
             // must be rejected even though the length is still correct.
-            try(InputStream blocks=helper.getInputStream(helper.getEntry("assets/blocks.bin"));
+            try(InputStream blocks=helper.getInputStream(helper.getEntry(asset));
                 InputStream sample=new Sample(original,0,Recovery.A*b,Recovery.B*b,(Recovery.A+Recovery.B)*b)){
                 Recovery.rebuild(sample,blocks,out,original.length(),Recovery.hex(expected),pct->{});
                 throw new AssertionError("Unrecoverable copy accepted");
