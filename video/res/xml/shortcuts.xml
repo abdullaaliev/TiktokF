@@ -1,0 +1,8 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="video_to_whatsapp" android:enabled="true"
+        android:icon="@mipmap/icon" android:shortcutShortLabel="@string/shortcut"
+        android:shortcutLongLabel="@string/tile">
+        <intent android:action="dev.tiktokf.video.PICK"
+            android:targetPackage="dev.tiktokf.video" android:targetClass="dev.tiktokf.video.Video"/>
+    </shortcut>
+</shortcuts>

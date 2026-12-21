@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="84" viewBox="0 0 400 84" role="img" aria-labelledby="name" font-family="Helvetica Neue,Arial,Liberation Sans,sans-serif">
+  <title id="name">Скачать TiktokF Видео 1.0 для Android. 29 КБ.</title>
+  <defs>
+    <linearGradient id="panel" x2="1" y2=".6">
+      <stop stop-color="#1c3c3a"/>
+      <stop offset="1" stop-color="#101e23"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="398" height="82" rx="24" fill="url(#panel)" stroke="#4f9f92" stroke-width="1.5"/>
+  <circle cx="43" cy="42" r="26" fill="#83efd1"/>
+  <g transform="translate(27 26) scale(1.33)">
+    <path fill="#0a3533" d="M2 8.2 21 1.7Q23 1 22.2 3L15.8 22Q15.3 23.4 14.4 21.8L10 14 18 6 8.3 12 2 9.8Q.4 9 2 8.2Z"/>
+    <path stroke="#0a3533" stroke-width="1.8" stroke-linecap="round" d="M6 14.8 2.3 18.5M8.9 17.8 6.4 20.3"/>
+  </g>
+  <text x="82" y="38" font-size="20" font-weight="700" letter-spacing="-.5" fill="#f0faf8">Видео в WhatsApp</text>
+  <text x="83" y="61" font-size="14" font-weight="500" fill="#b7d8d3">Для TikTok You · 29 КБ</text>
+  <rect x="277" y="24" width="104" height="36" rx="18" fill="#83efd1"/>
+  <text x="329" y="47" text-anchor="middle" font-weight="700" font-size="16" fill="#0a3533">Скачать</text>
+</svg>

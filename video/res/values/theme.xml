@@ -1,0 +1,12 @@
+<resources>
+    <string name="tile">Видео в WhatsApp</string>
+    <string name="shortcut">В WhatsApp</string>
+    <color name="ocean">#0A3432</color>
+    <style name="VideoTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0E1619</item>
+        <item name="android:colorAccent">#76E9CE</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

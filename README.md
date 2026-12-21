@@ -2,6 +2,18 @@
   <img src="art/banner.svg" width="100%" alt="TiktokF для Galaxy Z Fold8 · Android ARM64">
 </p>
 
+<h2 align="center">TikTok You · Видео в WhatsApp</h2>
+
+<p align="center">
+  <a href="https://github.com/abdullaaliev/TiktokF-releases/releases/download/video-v1.0/TiktokF-Video-1.0.apk"><img src="art/download-video.svg" width="388" alt="Скачать TiktokF Видео 1.0 · Для TikTok You · 29 КБ"></a>
+  <br>
+  <a href="https://github.com/abdullaaliev/TiktokF-releases/releases/download/video-v1.0/TiktokF-Video-1.0.apk"><b>Скачать TiktokF Видео</b></a>　·　<a href="video/README.md">Инструкция и экраны</a>
+  <br>
+  <sub>Закрытый релиз · Откройте ссылку под аккаунтом GitHub с доступом.</sub>
+</p>
+
+Отдельная кнопка **«Видео в WhatsApp»** в шторке Android. Сохраните ролик в TikTok You, нажмите кнопку, выберите файл и чат. Удалять TikTok You или входить через другое приложение не требуется.
+
 <h2 align="center">TiktokF 1.3.2 · Тест входа на TikTok 47.9.3</h2>
 
 <p align="center">
@@ -15,7 +27,7 @@
 > [!IMPORTANT]
 > Тестовая сборка для чистой установки. На Android 17 проверены форма входа по почте и восстановление. **Вход до профиля пока не подтверждён.** Установка поверх TiktokF 1.3.0 и 1.3.1 невозможна. Сохраните работающий TikTok You и оригинал. При удалении приложения [можно потерять черновики](https://support.tiktok.com/ru/using-tiktok/creating-videos/editing-posting-and-deleting).
 
-Для теста нужен Android со свободным пакетом `com.zhiliaoapp.musically`. Удерживайте значок TiktokF и выберите **Настройки → Проверить на устройстве**. Ищите пометку **Тест 47.9.3**. Утилита «Проверка» 1.7 к этому APK не подходит.
+Для теста нужен Android со свободным пакетом `com.zhiliaoapp.musically`. Удерживайте значок TiktokF и выберите **Настройки → Проверить на устройстве**. Ищите пометку **Тест 47.9.3**. Если Android отклонил установку, используйте [«Проверку» 1.8 · 18,4 МБ](https://github.com/abdullaaliev/TiktokF-releases/releases/download/check-v1.8/TiktokF-Check-1.8.apk) с уже скачанным APK. [Как получить код ошибки](https://github.com/abdullaaliev/TiktokF/tree/test/47.9.3/diagnostic).
 
 ## Стабильная версия 1.3.1 · TikTok 48.1.3
 
