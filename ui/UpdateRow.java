@@ -48,7 +48,7 @@ final class UpdateRow extends Preference {
         text.setTypeface(Typeface.create(bold?"sans-serif-medium":"sans-serif",Typeface.NORMAL));
         return text;
     }
-    private static Button button(Context c,boolean primary,boolean dark) {
+    static Button button(Context c,boolean primary,boolean dark) {
         Button b=new Button(c,null,android.R.attr.borderlessButtonStyle);
         b.setAllCaps(false);b.setSingleLine(false);b.setTextSize(15);
         b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
@@ -70,7 +70,7 @@ final class UpdateRow extends Preference {
         if (view instanceof Panel) ((Panel)view).render();
     }
 
-    private static final class Panel extends LinearLayout {
+    static final class Panel extends LinearLayout {
         final TextView status,hint;
         final Switch daily;
         final Button manual,download;

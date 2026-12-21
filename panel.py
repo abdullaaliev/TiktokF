@@ -1,5 +1,6 @@
 """Build the Android download panel against compile-only APIs and link to Metra."""
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess as sp
@@ -30,27 +31,37 @@ def integrate(root: Path, apk: Path, sdk: Path, tools: Path, java: Path, cli: Pa
         sp.run([*compiler, '--release','8','-cp',android,'-d',api,*sorted((source/'api').glob('*.java'))],check=True)
         sp.run([*compiler, '--release','8','-cp',os.pathsep.join(map(str,[android,api])),
                 '-d',app,source/'DownloadPanel.java',source/'TiktokFBridge.java',
-                source/'Updates.java',source/'UpdateRow.java',source/'ReleaseInfo.java'],check=True)
+                source/'Updates.java',source/'UpdateRow.java',source/'ReleaseInfo.java',
+                source/'VersionActivity.java'],check=True)
         sp.run([java,'-cp',tools/'lib/d8.jar','com.android.tools.r8.D8','--min-api','23',
                 '--lib',android,'--classpath',api,'--output',tmp/'ui.zip',
                 *sorted(app.rglob('*.class'))],check=True)
-        with ZipFile(tmp/'ui.zip') as ui:
-            (tmp/'classes67.dex').write_bytes(ui.read('classes.dex'))
         with ZipFile(apk) as z:
-            if 'classes67.dex' in z.namelist():
-                raise RuntimeError('Unexpected DEX layout. Check the pinned version and patch list.')
-            (tmp/'metra.dex').write_bytes(z.read('classes66.dex'))
+            # Removing menu features changes Morphe's DEX partitioning. Verify
+            # that the final file is the extension before adding our own file.
+            files = [p for p in z.namelist() if re.fullmatch(r'classes[0-9]*\.dex', p)]
+            expected = {'classes.dex'} | {f'classes{i}.dex' for i in range(2, len(files)+1)}
+            if len(files) < 2 or set(files) != expected:
+                raise RuntimeError('Non-contiguous or duplicate DEX files')
+            extension = f'classes{len(files)}.dex'
+            extra = f'classes{len(files)+1}.dex'
+            data = z.read(extension)
+            if b'Lapp/morphe/extension/tiktok/inbox/AutoStreakReceiver;\0' not in data:
+                raise RuntimeError('Missing Metra extension in the final DEX')
+            (tmp/'metra.dex').write_bytes(data)
             (tmp/'providers.dex').write_bytes(z.read('classes5.dex'))
             (tmp/'AndroidManifest.xml').write_bytes(standalone(z.read('AndroidManifest.xml')))
             (tmp/'resources.arsc').write_bytes(resource_namespace(z.read('resources.arsc')))
+        with ZipFile(tmp/'ui.zip') as ui:
+            (tmp/extra).write_bytes(ui.read('classes.dex'))
         sp.run([java,'-cp',os.pathsep.join(map(str,[cli, host])),'Connect',
-                tmp/'metra.dex',tmp/'classes66.dex'],check=True)
+                tmp/'metra.dex',tmp/extension],check=True)
         sp.run([java,'-cp',os.pathsep.join(map(str,[cli,host])),'LocalSettings',
                 tmp/'providers.dex',tmp/'classes5.dex',SETTINGS_PROVIDER],check=True)
         archive=tmp/'merged.apk'
         shutil.copyfile(apk,archive)
         sp.run(['zip','-dq',archive,*OLD_PROFILES],cwd=tmp,check=True)
-        changed = ['classes5.dex','classes66.dex','classes67.dex','AndroidManifest.xml',
+        changed = ['classes5.dex',extension,extra,'AndroidManifest.xml',
                    *compile_icon(root,tmp,sdk,tools)]
         sp.run(['zip','-q',archive,*changed],cwd=tmp,check=True)
         sp.run(['zip','-0q',archive,'resources.arsc'],cwd=tmp,check=True)

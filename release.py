@@ -5,12 +5,13 @@ import re
 import secrets
 from pathlib import Path
 import subprocess as sp
+from tempfile import TemporaryDirectory
 from zipfile import ZipFile
-from standalone import APP_ID, ORIGINAL, SETTINGS_PROVIDER, resource_namespace
-from build import (APK, BT, INPUTS, PUBLISHER, REPORT, RUNTIME, UNSIGNED,
+from standalone import APP_ID, ORIGINAL, SETTINGS_PROVIDER, VERSION_ACTIVITY, resource_namespace
+from build import (APK, BT, CLI, INPUTS, JAVA, PUBLISHER, REPORT, RUNTIME, UNSIGNED,
                    check_tools, digest, plan, require, verify_signature)
 
-OUT = Path('out/TiktokF-v1.2.0-arm64.apk')
+OUT = Path('out/TiktokF-v1.2.1-arm64.apk')
 KEYS = Path('.signing')
 KEY = KEYS/'tiktokf.p12'
 PASSFILE = KEYS/'password'
@@ -38,6 +39,14 @@ def ensure_key():
 def aapt(*args):
     return sp.check_output([BT/'aapt2','dump',*args],text=True)
 
+def check_login_surface(apk):
+    with TemporaryDirectory(dir='work') as tmp:
+        javac = os.environ.get('JAVAC', str(JAVA.parent/'javac'))
+        sp.run([javac,'-encoding','UTF-8','-proc:none','-cp',CLI,'-d',tmp,
+                'tests/AuthSurfaceTest.java'],check=True)
+        sp.run([JAVA,'-Xmx1500m','-XX:ActiveProcessorCount=4','-cp',
+                os.pathsep.join([str(CLI),tmp]),'AuthSurfaceTest',APK,apk],check=True)
+
 def validate(apk,overrides):
     sp.run([BT/'zipalign','-c','-P','16','4',apk],check=True)
     metadata = aapt('badging',apk)
@@ -60,6 +69,9 @@ def validate(apk,overrides):
     require(len(ids)==len(set(ids))==22 and all(i.startswith(APP_ID+'.') for i in ids),'Provider namespace')
     require(SETTINGS_PROVIDER in ids, 'Missing settings provider')
     require(ORIGINAL+'.openauthorize.AwemeAuthorizedActivity' in app, 'Original activity class')
+    screen = app.split('"' + VERSION_ACTIVITY + '" (Raw: ',1)
+    require(len(screen)==2 and re.search(r'android:exported\(0x[0-9a-f]+\)=false',
+            screen[1].split('E: ',1)[0]),'Version shortcut must stay private')
     receiver = manifest.split('"app.morphe.extension.tiktok.inbox.AutoStreakReceiver"',1)[1].split('E: intent-filter',1)[0]
     for attr in ['enabled','exported']:
         require(re.search(r'android:'+attr+r'\(0x[0-9a-f]+\)=false',receiver),attr)
@@ -85,6 +97,7 @@ def validate(apk,overrides):
                           if entry.filename.lower().endswith(('.p12','.jks','.keystore')))
         with ZipFile(APK) as original:
             require(stores(archive)==stores(original),'Added or changed a key store')
+    check_login_surface(apk)
     return sorted(extra)
 
 def main():

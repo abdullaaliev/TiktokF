@@ -73,12 +73,29 @@ final class Updates {
     }
 
     static void onHome(Activity activity) {
+        removeObsoleteSwitches(activity);
         home=new WeakReference<>(activity);
         if (lifecycle==null) {
             lifecycle=new Lifecycle(activity.getApplication());
             activity.getApplication().registerActivityLifecycleCallbacks(lifecycle);
         }
         lifecycle.open();
+    }
+
+    /**
+     * Metra persists non-default values across APK upgrades. These four patches'
+     * settings are retired. Leave every other setting and all account stores alone.
+     * No code in the new profile intercepts the device's region or SIM information.
+     */
+    static void removeObsoleteSwitches(Context context) {
+        SharedPreferences options=context.getSharedPreferences("morphe_prefs",Context.MODE_PRIVATE);
+        SharedPreferences.Editor removal=null;
+        for (String key : new String[]{"simspoof","region_spoof","region_store_spoof","region_request_spoof"}) {
+            if (!options.contains(key)) continue;
+            if (removal==null) removal=options.edit();
+            removal.remove(key);
+        }
+        if (removal!=null) removal.apply();
     }
 
     /** Work only at app transitions. No service, alarm or background polling. */
@@ -207,7 +224,7 @@ final class Updates {
         }
     }
 
-    /** The same explicit Metra settings intent as the in-app entry, even before signing in. */
+    /** A local version screen independent of the feed or any signed-in session. */
     @android.annotation.TargetApi(25)
     private static final class Shortcut {
         static void add(Context app) {
@@ -217,13 +234,14 @@ final class Updates {
                 java.util.List<ShortcutInfo> dynamic=manager.getDynamicShortcuts();
                 boolean exists=false;
                 for (ShortcutInfo item : dynamic) if (SHORTCUT.equals(item.getId())) {
-                    if ("Настройки".contentEquals(item.getShortLabel())) return;
+                    Intent old=item.getIntent();
+                    if (old!=null && old.getComponent()!=null &&
+                            VersionActivity.class.getName().equals(old.getComponent().getClassName()) &&
+                            "Настройки".contentEquals(item.getShortLabel())) return;
                     exists=true;
                 }
                 if (!exists && dynamic.size()+manager.getManifestShortcuts().size()>=manager.getMaxShortcutCountPerActivity()) return;
-                Intent intent=new Intent("morphe_settings").setClassName(app,
-                    "com.bytedance.ies.ugc.aweme.commercialize.compliance.personalization.AdPersonalizationActivity")
-                    .putExtra("morphe",true);
+                Intent intent=new Intent(app,VersionActivity.class).setAction(Intent.ACTION_VIEW);
                 ShortcutInfo shortcut=new ShortcutInfo.Builder(app,SHORTCUT)
                         .setShortLabel("Настройки").setLongLabel("Настройки")
                         .setIcon(Icon.createWithResource(app,app.getApplicationInfo().icon))

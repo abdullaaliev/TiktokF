@@ -26,8 +26,8 @@ import java.util.regex.Pattern;
 /** Offline check for one known APK. No general-purpose install handler or network access. */
 public final class Check extends Activity {
     private static final String APP = "dev.tiktokf.android.fold";
-    private static final String HASH = "dd9a2668394e44fb9092f523290788c17271c8c261d1caa68e164588a9e79867";
-    private static final long FILE_SIZE = 399408028L;
+    private static final String HASH = "c7899e2c4a559207df6f7bd4a7f947c60932756657e4b456d9451ef8e7ff9563";
+    private static final long FILE_SIZE = 388094699L;
     private static final String ACTION = "dev.tiktokf.check.RESULT";
     private static final int LIGHT = 0xfff3fbf9, MINT = 0xff79ead3, DIM = 0xffb3c5c6, DARK = 0xff101719;
     private static WeakReference<Check> visible = new WeakReference<>(null);
@@ -44,7 +44,7 @@ public final class Check extends Activity {
     private int repaired;
     private String code;
     private int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
-    private static SharedPreferences state(Context c){return c.getSharedPreferences("check-120", MODE_PRIVATE);}
+    private static SharedPreferences state(Context c){return c.getSharedPreferences("check-121", MODE_PRIVATE);}
     private GradientDrawable box(int color) {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(color);
@@ -85,7 +85,7 @@ public final class Check extends Activity {
         col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(24),dp(28),dp(24),dp(28));
         center.addView(col,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER)); resize();
-        label("TiktokF   /   Проверка 1.3",15,MINT,0,true);
+        label("TiktokF   /   Проверка 1.4",15,MINT,0,true);
         title=label("",30,LIGHT,22,true);
         detail=label("",17,LIGHT,12,false);
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
@@ -145,13 +145,13 @@ public final class Check extends Activity {
             File apk=new File(getPackageManager().getApplicationInfo(APP,0).sourceDir);
             if(asset.getLength()>0 && Delta.supported(apk.length()) && apk.canRead()){
                 previous=apk;
-                show("Обновить до 1.2.0","В настройках TiktokF появились проверка обновлений и переключатель автопроверки.",
-                    "Соберём обновление из TiktokF 1.1.0 или 1.1.1 и сверим оба файла. Скачивать заново 400 МБ не нужно. Установку подтвердите отдельно.",
+                show("Обновить до 1.2.1","Без подмены SIM и региона. Настройки доступны до входа в аккаунт.",
+                    "Используем установленный TiktokF 1.2.0 и сверим оба файла. Установку нужно подтвердить. Обновление не снимает ограничений TikTok.",
                     "Подготовить обновление");
                 return;
             }
         }catch(IOException | android.content.pm.PackageManager.NameNotFoundException | SecurityException ignored){}
-        show("Проверить APK","Выберите файл TiktokF-v1.2.0-arm64.apk в «Загрузках».",
+        show("Проверить APK","Выберите файл TiktokF-v1.2.1-arm64.apk в «Загрузках».",
                 "Если часть данных повреждена, попробуем восстановить точную копию на телефоне. Исходный файл останется без изменений. Установку нужно подтвердить отдельно.",
                 "Выбрать APK");
     }
@@ -186,7 +186,7 @@ public final class Check extends Activity {
     private void ready(){
         boolean allowed=getPackageManager().canRequestPackageInstalls();
         String header=updated?"Обновление готово":restored==null?"Файл совпадает":"Копия восстановлена";
-        String description=updated?"TiktokF "+origin+" → 1.2.0":restored==null?"TiktokF 1.2.0   ·   400 МБ":
+        String description=updated?"TiktokF "+origin+" → 1.2.1":restored==null?"TiktokF 1.2.1   ·   388,1 МБ":
                 "Исправлено блоков — "+repaired+". Используйте копию из этого окна.";
         show(header,description+"\nSHA-256 совпал с файлом релиза.",
                 allowed?"Android попросит подтвердить установку TiktokF и сообщит результат. Официальное приложение останется на месте."
@@ -200,7 +200,7 @@ public final class Check extends Activity {
     private void update(File base){
         previous=null;source=null;reading=true;checked=false;code=null;progress.setProgress(0);
         state(this).edit().clear().apply();
-        show("Подготовка обновления","Собираем TiktokF 1.2.0 и сверяем файлы.",
+        show("Подготовка обновления","Собираем TiktokF 1.2.1 и сверяем файлы.",
              "Оставьте это окно открытым. Данные аккаунта не используются.","");
         new Thread(()->{
             File temporary=null;
@@ -215,9 +215,9 @@ public final class Check extends Activity {
                     restored=candidate;origin=version;updated=true;reading=false;checked=true;ready();
                 });
             }catch(Delta.WrongVersion e){
-                runOnUiThread(()->problem("Другая версия TiktokF","Для этой версии нужен полный APK 1.2.0 из закрытого релиза. Установленное приложение не изменилось.","BASE_MISMATCH"));
+                runOnUiThread(()->problem("Другая версия TiktokF","Для этой версии нужен полный APK 1.2.1 из закрытого релиза. Установленное приложение не изменилось.","BASE_MISMATCH"));
             }catch(IOException | GeneralSecurityException | SecurityException e){
-                runOnUiThread(()->problem("Не удалось собрать APK","Проверьте свободное место. Можно выбрать полный APK 1.2.0 из закрытого релиза.","UPDATE_IO"));
+                runOnUiThread(()->problem("Не удалось собрать APK","Проверьте свободное место. Можно выбрать полный APK 1.2.1 из закрытого релиза.","UPDATE_IO"));
             }finally{
                 if(temporary!=null)temporary.delete();
             }
@@ -244,7 +244,7 @@ public final class Check extends Activity {
                 restored=candidate;repaired=corrected;reading=false;checked=true;ready();
             });
         }catch(Recovery.Damaged failed){
-            runOnUiThread(()->problem("Нужна новая копия","Не удалось восстановить точный APK. Заново скачайте TiktokF 1.2.0 из закрытого релиза.",
+            runOnUiThread(()->problem("Нужна новая копия","Не удалось восстановить точный APK. Заново скачайте TiktokF 1.2.1 из закрытого релиза.",
                     "SHA256_MISMATCH / "+prefix+" / BLOCKS_"+failed.count));
         }catch(Exception error){
             runOnUiThread(()->problem("Не удалось создать копию","Проверьте свободное место и доступ к файлу.",
@@ -293,7 +293,7 @@ public final class Check extends Activity {
                     if(count!=FILE_SIZE || !HASH.equals(hex)){
                         if(!install && count==FILE_SIZE){recover(chosen,hex.substring(0,12));return;}
                         String why=count!=FILE_SIZE?"FILE_SIZE_MISMATCH":"SHA256_MISMATCH / "+hex.substring(0,12);
-                        runOnUiThread(()->problem("Файл отличается","Выберите TiktokF 1.2.0 из закрытого релиза. Этот файл не передан на установку.",why));return;
+                        runOnUiThread(()->problem("Файл отличается","Выберите TiktokF 1.2.1 из закрытого релиза. Этот файл не передан на установку.",why));return;
                     }
                     if(!install){runOnUiThread(()->{reading=false;checked=true;ready();});return;}
                     if(isFinishing() || isDestroyed())return;
@@ -336,8 +336,8 @@ public final class Check extends Activity {
         reading=false;checked=false;code=p.getString("code","STATUS_"+status);
         if(status==PackageInstaller.STATUS_SUCCESS){
             code=null;
-            show("TiktokF 1.2.0 установлен","Откройте TiktokF, затем перейдите в настройки Metra.",
-                    "Проверьте версию кнопкой «Проверить обновления». Эту утилиту можно удалить.","Проверить ещё раз");return;
+            show("TiktokF 1.2.1 установлен","После запуска зажмите значок TiktokF на рабочем столе и выберите «Настройки».",
+                    "Если TikTok просит повторить вход позже, сделайте паузу. Запрашивать новый код для проверки установки не нужно.","Проверить ещё раз");return;
         }
         String text;
         switch(status){

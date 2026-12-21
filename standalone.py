@@ -4,6 +4,7 @@ from struct import pack, pack_into, unpack_from
 ORIGINAL = 'com.zhiliaoapp.musically'
 APP_ID = 'dev.tiktokf.android.fold'
 SETTINGS_PROVIDER = APP_ID+'.settings1233'
+VERSION_ACTIVITY = 'app.morphe.extension.tiktok.download.VersionActivity'
 EXTERNAL_IDS = {
     'com.ss.android.common.multiprocess.SHARE_PROVIDER_AUTHORITY1233': SETTINGS_PROVIDER,
     'com.facebook.app.FacebookContentProvider597615686992125': APP_ID+'.facebookcontent',
@@ -95,6 +96,30 @@ def standalone(data):
             strings.extend(pack('<H',len(encoded)//2)+encoded+b'\0\0')
         return added[text]
 
+    def settings_screen():
+        # A non-exported, explicit shortcut destination. It owns no URI
+        # handlers and cannot receive TikTok's sign-in callbacks.
+        mapped = unpack_from('<HHI', nodes)
+        if mapped[0:2] != (0x0180, 8) or mapped[2] > len(nodes) or mapped[2] < 52:
+            raise ValueError('Missing Android resource map')
+        indices = {read(i): i for i in range(count)}
+        android = indices['http://schemas.android.com/apk/res/android']
+        activity = indices['activity']
+        none = 0xffffffff
+        def attr(key, resource, typ, value):
+            idx = indices[key]
+            if 12+4*idx > mapped[2] or unpack_from('<I', nodes, 8+4*idx)[0] != resource:
+                raise ValueError('Unexpected Android attribute')
+            raw = value if typ == 3 else none
+            return pack('<IIIHBBI', android, idx, raw, 8, 0, typ, value)
+        attributes = (
+            attr('name', 0x01010003, 3, add(VERSION_ACTIVITY)) +
+            attr('exported', 0x01010010, 0x12, 0)
+        )
+        return (pack('<HHIIIIIHHHHHH',0x102,16,36+len(attributes),0,none,none,activity,20,20,2,0,0,0)
+                + attributes + pack('<HHIIIII',0x103,16,24,0,none,none,activity))
+
+    insert_at = None
     stack, authorities, permissions = [], [], []
     pos = 0
     while pos < len(nodes):
@@ -131,12 +156,19 @@ def standalone(data):
                         pack_into('<I',nodes,p+8,add(new))
                     pack_into('<I',nodes,p+16,add(new))
         elif tag == 0x103:
+            if stack == ['manifest', 'application']:
+                if insert_at is not None:
+                    raise ValueError('Duplicate application')
+                insert_at = pos
             stack.pop()
         pos += length
 
     if (stack or APP_ID not in added or len(set(authorities)) != 22 or len(set(permissions)) != 6
             or any(not v.startswith(APP_ID+'.') for v in authorities+permissions)):
         raise ValueError('Unexpected provider or permission layout')
+    if insert_at is None:
+        raise ValueError('Missing application')
+    nodes[insert_at:insert_at] = settings_screen()
     strings.extend(bytes(-len(strings)%4))
     start = ph+4*len(offsets)
     size = start+len(strings)
